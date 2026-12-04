@@ -1,3 +1,4 @@
+import { forecastAdjustedHouseholdCosts } from "@eavesence/core/paymentChecklist";
 import { SalaryGrowthEditor } from "./src/SalaryGrowthEditor";
 import { AdditionalIncomeModal } from "./src/AdditionalIncomeModal";
 import { PlanNavigation, PlanView, type PlanPeriod, type PlanTool } from "./src/PlanNavigation";
@@ -26,7 +27,6 @@ import {confirmSavingsChange,localToday} from '@eavesence/core/homeValue';
 import { calculateEnergyCosts } from "@eavesence/core";
 import { parseBudgetDraft, createSavingsPlan, readSavingsActions, type SavingsAction } from "@eavesence/core/savingsPlan";
 import {
-  forecastHouseholdCosts,
   monthlyCost,
   removeHouseholdCost,
   upsertHouseholdCost,
@@ -273,7 +273,7 @@ function AppContent({ locale, setLocale }: { locale: MobileLocale; setLocale: (v
       : null;
   const topDevice = [...devices].sort((a, b) => b.yearlyKwh - a.yearlyKwh)[0] ?? null;
   const euro = new Intl.NumberFormat(locale === "de" ? "de-AT" : "en-GB", { style: "currency", currency: profile?.currency ?? "EUR" });
-  const forecast = forecastHouseholdCosts(costs);
+  const forecast = forecastAdjustedHouseholdCosts(costs,profile?.planning);
   const costSummary = forecast.summary;
   const upcoming = forecast.next;
   const incomeSummary = summarizeIncome(profile ?? {});
@@ -1071,7 +1071,7 @@ function AppContent({ locale, setLocale }: { locale: MobileLocale; setLocale: (v
                 <PlanView visible={planTool === "switch" || planTool === "invoices"}><ProInsightsScreen mode="costs" view={planTool === "invoices" ? "invoices" : "switch"} input={insightInput} data={profile.planning} onSave={savePlanning} onApply={applyPlanSuggestion} onEveryday={saveEverydayEstimate} onReview={reviewCost} onNavigate={changePlanQuestion} onEditIncome={()=>startWith("income")} onPayments={()=>{setPaymentsOpen(true);selectTab("home");}} currency={profile.currency??"EUR"}/></PlanView>
                 <PlanView visible={planTool === "change" || planTool === "annual" || planTool === "reserves"}><ProToolsScreen tool={planTool === "annual" ? "annual" : planTool === "reserves" ? "reserves" : "changes"} input={{incomeMonthly:monthlyIncome,variableMonthly:profile.variableMonthly??null,bufferMonthly:profile.bufferMonthly??0,goalMonthly:profile.goalMonthly??0,costs,startMonth:upcoming.month}} data={profile.planning} onSave={savePlanning} onReview={reviewCost} currency={profile.currency??'EUR'}/></PlanView>
                             {homeRelease.advancedPlanning && <Pressable accessibilityRole="button" accessibilityState={{ expanded: scenarioOpen }} style={styles.financePill} onPress={() => setScenarioOpen(!scenarioOpen)}><Text style={styles.financePillText}>{locale === "de" ? "Eine Kostenänderung durchspielen" : "Try a cost change"}</Text></Pressable>}
-            {homeRelease.advancedPlanning && scenarioOpen && <SavingsActionsScreen input={{ incomeMonthly: monthlyIncome, incomeExtras: incomeSummary.extras, additionalIncome: profile?.additionalIncome, variableMonthly: profile.variableMonthly ?? null, bufferMonthly: profile.bufferMonthly ?? 0, goalMonthly: profile.goalMonthly ?? 0, costs, startMonth: upcoming.month }} actions={readSavingsActions(profile.savingsActions)} currency={profile.currency ?? "EUR"} onChange={saveSavingsActions} onConfirm={confirmSaving} />}
+            {homeRelease.advancedPlanning && scenarioOpen && <SavingsActionsScreen input={{ paymentAdjustments:profile.planning?.paymentAdjustments,actualPayments:profile.planning?.actualPayments,paidPayments:profile.planning?.paidPayments,incomeMonthly: monthlyIncome, incomeExtras: incomeSummary.extras, additionalIncome: profile?.additionalIncome, variableMonthly: profile.variableMonthly ?? null, bufferMonthly: profile.bufferMonthly ?? 0, goalMonthly: profile.goalMonthly ?? 0, costs, startMonth: upcoming.month }} actions={readSavingsActions(profile.savingsActions)} currency={profile.currency ?? "EUR"} onChange={saveSavingsActions} onConfirm={confirmSaving} />}
             {homeRelease.advancedPlanning && <><Pressable accessibilityRole="button" accessibilityState={{expanded:toolsOpen}} onPress={() => setToolsOpen(!toolsOpen)} style={styles.financePill}><Text style={styles.financePillText}>{locale === "de" ? "Weitere Planung: Ziele, Rücklagen & Monatscheck" : "More planning: goals, reserves & monthly check"}</Text></Pressable>
             {toolsOpen && <>            <PlanningScreen input={{ incomeMonthly: monthlyIncome, incomeIsAnnualAverage:incomeSummary.annualAverage, incomeExtras: incomeSummary.extras, additionalIncome: profile?.additionalIncome, variableMonthly: profile.variableMonthly ?? null, bufferMonthly: profile.bufferMonthly ?? 0, goalMonthly: profile.goalMonthly ?? 0, costs, startMonth: upcoming.month }} data={profile.planning} onSave={savePlanning} currency={profile.currency ?? "EUR"} onEditCosts={openMainCosts} onEditBudget={() => { openMonthlyBudget(); }} /></>}</>}
               </>}

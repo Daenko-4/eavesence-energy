@@ -444,3 +444,33 @@ for(const locale of ['de','en']) test(`native recurring budget extras persist an
   await expect(page.getByText(t('1.100,00','1,100.00'),{exact:false})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+for(const locale of ['de','en']) test(`native provider credit, skip, pause and resumption survive relaunch ${locale}`,async({page},info)=>{
+ const t=(a:string,b:string)=>locale==='de'?a:b;
+ await page.clock.setFixedTime(new Date('2026-12-04T12:00:00Z'));await show(page,locale,320,true);
+ await page.evaluate(()=>{
+  const p=JSON.parse(localStorage.getItem('eavesence-mobile-profile-v1')!);p.planning={goals:[],reserves:[],checks:[]};localStorage.setItem('eavesence-mobile-profile-v1',JSON.stringify(p));
+  localStorage.setItem('eavesence-mobile-costs-v1',JSON.stringify([{id:'electric',name:'Electricity',category:'energy',amount:80,frequency:'monthly',nextDueDate:'2026-12-10',updatedAt:'2026-12-01T12:00:00Z'}]));
+ });await mountApp(page,locale);
+ const adjust=()=>page.getByRole('button',{name:`Electricity · ${t('Zahlung anpassen','Adjust payment')}`,exact:true});
+ const save=()=>page.getByRole('button',{name:t('Anpassung speichern','Save adjustment'),exact:true});
+ await adjust().click();await page.getByRole('textbox',{name:`${t('Verfügbares Guthaben ab dieser Zahlung','Available credit from this payment')} (EUR)`,exact:true}).fill('200');await save().click();
+ await expect(page.getByText(t('Durch Guthaben gedeckt','Covered by credit'),{exact:true})).toBeVisible();
+ await expect(page.getByRole('checkbox',{name:/Electricity/})).toBeDisabled();
+ await expect(page.getByText(locale==='de'?/Guthaben danach:.*120,00/:/Credit afterwards:.*120.00/)).toBeVisible();
+ await mountApp(page,locale);
+ await expect(page.getByText(t('Durch Guthaben gedeckt','Covered by credit'),{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:t('Nächster Monat','Next month'),exact:true}).click();
+ await adjust().click();await page.getByRole('button',{name:t('Bis zur Wiederaufnahme pausieren','Pause until resumed'),exact:true}).click();await save().click();
+ await page.getByRole('button',{name:t('Nächster Monat','Next month'),exact:true}).click();
+ await expect(page.getByText(t('Pausiert','Paused'),{exact:true})).toBeVisible();
+ await adjust().click();await page.getByRole('textbox',{name:`${t('Fälliger Betrag dieser Zahlung','Amount due for this payment')} (EUR)`,exact:true}).fill('40');await save().click();
+ await expect(page.getByRole('checkbox',{name:/Electricity/})).toBeEnabled();
+ await page.getByRole('checkbox',{name:/Electricity/}).click();
+ const p=await page.evaluate(()=>JSON.parse(localStorage.getItem('eavesence-mobile-profile-v1')!));
+ expect(p.planning.paymentAdjustments.map((a:{kind:string})=>a.kind)).toEqual(['credit','pause','resume']);
+ expect(p.planning.paidPayments[0].amount).toBe(40);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('eavesence-mobile-costs-v1')!)[0].amount)).toBe(80);
+ await page.screenshot({path:info.outputPath(`native-provider-credit-${locale}.png`)});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

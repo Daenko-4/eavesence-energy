@@ -114,7 +114,7 @@ export function useSavingsCoach(
     );
   }
   const candidate = selected ? createSavingsAction(selected, parseMoney(amount, de ? "de" : "en"), effective) : null;
-  const preview = candidate ? compareSavingsActions(input, [{...candidate, savingsFrom: today, excludedDates: [...(p.paidPayments ?? []), ...(p.actualPayments ?? [])].filter(row=>row.costId===candidate.costId && row.frequency===candidate.frequency && row.anchor===(candidate.nextDueDate||null)).flatMap(row=>row.date?[row.date]:[])}]) : null;
+  const preview = candidate ? compareSavingsActions({...input,paymentAdjustments:p.paymentAdjustments,actualPayments:p.actualPayments,paidPayments:p.paidPayments}, [{...candidate, savingsFrom: today, excludedDates: [...(p.paidPayments ?? []), ...(p.actualPayments ?? [])].filter(row=>row.costId===candidate.costId && row.frequency===candidate.frequency && row.anchor===(candidate.nextDueDate||null)).flatMap(row=>row.date?[row.date]:[])}]) : null;
   return {
     detailsOpen, setDetailsOpen, justConfirmed, reviewable,
     cashImpact: candidate ? savingsPaydayImpact(input, p, candidate, today) : null,

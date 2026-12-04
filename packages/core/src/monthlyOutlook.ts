@@ -1,16 +1,17 @@
+import type { PlanningData } from './planning.ts';
 import { summarizeIncome, extraIncomeForMonth, additionalIncomeForMonth, type IncomeProfile } from './income.ts';
 import { monthChecklist, readActualPayments } from './paymentChecklist.ts';
 import type { HouseholdCost } from './householdCosts.ts';
 
 /** A whole-month forecast, including all payments rather than only unpaid ones. */
 export function monthlyOutlook({ profile, incomeKnown, costs, month, actualPayments }: {
-  profile: IncomeProfile;
+  profile: IncomeProfile & {planning?:PlanningData};
   incomeKnown: boolean;
   costs: HouseholdCost[];
   month: string;
   actualPayments?: unknown;
 }) {
-  const list = monthChecklist(costs, month, [], readActualPayments(actualPayments));
+  const list = monthChecklist(costs, month, profile.planning?.paidPayments, readActualPayments(actualPayments??profile.planning?.actualPayments), profile.planning?.paymentAdjustments);
   const summary = summarizeIncome(profile, Number(month.slice(0, 4)));
   const round = (amount: number) => Math.round((amount + Number.EPSILON) * 100) / 100;
   const extraIncome = round(extraIncomeForMonth(summary.extras, month) + additionalIncomeForMonth(summary.additional, month));

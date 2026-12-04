@@ -11,7 +11,7 @@ export function SavingsBudgetSummary({ input, currency, data, onSave }: { input:
   const recurringExtra = recurringBudgetExtraMonthly(input);
   const includedExtra = extrasChoice.included ? recurringExtra : 0;
   const [monthsOpen, setMonthsOpen] = useState(false);
-  const result = createSavingsPlan(input);
+  const result = createSavingsPlan({...input,paymentAdjustments:data?.paymentAdjustments,actualPayments:data?.actualPayments,paidPayments:data?.paidPayments});
   if (!result) return null;
   const budgetRoom = result.averageRoom + includedExtra;
   const money = (value: number) => new Intl.NumberFormat(de ? "de-AT" : "en-GB", { style: "currency", currency }).format(value);

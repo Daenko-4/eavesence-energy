@@ -1,7 +1,9 @@
+import type { PaymentAdjustment } from './paymentAdjustments.ts';
 import { parseIncomeAmount } from "./income.ts";
-import { resolvePayment, paymentIsPaid, paymentKey, type ActualPayment, type PaidPayment } from './paymentChecklist.ts';
+import { resolvePayment, requiresPaymentDate, paymentIsPaid, paymentKey, type ActualPayment, type PaidPayment } from './paymentChecklist.ts';
 import {
   createHouseholdCost,
+  upsertHouseholdCost,
   monthlyCost,
   paymentsForMonth,
   type HouseholdCost,
@@ -81,19 +83,22 @@ export function paydayForecast(
   today: string,
   paid: PaidPayment[] = [],
   actual: ActualPayment[] = [],
+  adjustments: PaymentAdjustment[] = [],
 ) {
   if (!cash || cash.needsRefresh || !validDay(today) || cash.asOf !== today || cash.payday <= today)
     return null;
   const days = (Date.parse(cash.payday) - Date.parse(today)) / 86400000;
   if (days > 90) return null;
-  const payments = paydayPayments(costs,cash,today).map(p=>({...resolvePayment(p,actual),date:p.date})).filter(p => !paymentIsPaid(p,paid));
+  const payments = paydayPayments(costs,cash,today).map(p=>({...resolvePayment(p,actual,adjustments,paid),date:p.date})).filter(p => !paymentIsPaid(p,paid)&&!(p.cost.amount===0&&p.adjustment));
   const fixed = payments.reduce((sum, p) => sum + p.cost.amount, 0);
   const everyday =
     cash.everydayRemaining ??
     (variableMonthly === null
       ? null
       : ((variableMonthly * 12) / 365.25) * days);
-  const missingDates = costs.filter((c) => !c.nextDueDate).length;
+  const lastMonth=new Date(Date.parse(cash.payday)-86400000).toISOString().slice(0,7);
+  const missingDateCosts=costs.filter(c=>requiresPaymentDate(c,today.slice(0,7),lastMonth,actual,adjustments,paid));
+  const missingDates = missingDateCosts.length;
   return {
     days,
     overdue: payments.filter(p => p.date < today).length,
@@ -102,6 +107,7 @@ export function paydayForecast(
     estimatedBills:payments.filter(p=>p.estimated).length,
     everyday,
     missingDates,
+    missingDateCosts,
     remaining:
       everyday === null
         ? null
@@ -372,11 +378,16 @@ export function savingsToDate(actions: SavingsAction[], today: string) {
 /** Confirmed tariff changes need a recorded invoice or a paid checkmark for each saving. */
 export function evidencedSavings(actions: SavingsAction[], value: PlanningData | undefined, today: string) {
   const planning = readPlanningData(value);
-  const payments = new Map((planning.paidPayments ?? []).map(payment => [
+  const adjusted = (payment:PaidPayment|ActualPayment) => {
+    const cost:HouseholdCost={id:payment.costId,name:'',category:'other',amount:'plannedAmount' in payment?payment.plannedAmount:payment.amount||1,frequency:payment.frequency,nextDueDate:payment.anchor||'',updatedAt:''};
+    const effect=resolvePayment({cost,month:payment.month,date:payment.date},planning.actualPayments,planning.paymentAdjustments,planning.paidPayments).adjustment;
+    return !!effect;
+  };
+  const payments = new Map((planning.paidPayments ?? []).filter(payment=>!adjusted(payment)).map(payment => [
     paymentKey(payment), { ...payment, recordedOn: payment.paidAt.slice(0, 10) },
   ]));
   for (const payment of planning.actualPayments ?? []) {
-    if (!payment.estimated) {
+    if (!payment.estimated && !adjusted(payment)) {
       payments.set(paymentKey(payment), { ...payment, paidAt: payment.updatedAt, recordedOn: payment.updatedAt.slice(0, 10) });
     }
   }
@@ -453,15 +464,7 @@ export function confirmSavingsChange(
     costs:
       action.newAmount === 0
         ? costs.filter((c) => c.id !== action.costId)
-        : costs.map((c) =>
-            c.id === action.costId
-              ? {
-                  ...c,
-                  amount: action.newAmount,
-                  updatedAt: confirmed.confirmedAt,
-                }
-              : c,
-          ),
+        : upsertHouseholdCost(costs,{...cost!,amount:action.newAmount,updatedAt:confirmed.confirmedAt}),
     actions: actions.map((a) => (savingsActionKey(a) === savingsActionKey(action) ? confirmed : a)),
   };
 }

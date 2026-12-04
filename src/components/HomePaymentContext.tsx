@@ -1,5 +1,6 @@
 "use client";
 
+import { adjustmentStatusLabel } from "@eavesence/core/paymentAdjustments";
 import { localToday } from "@eavesence/core/homeValue";
 import { monthChecklist, paymentKey, paymentIsPaid } from "@eavesence/core/paymentChecklist";
 import { readPlanningData, type PlanningData } from "@eavesence/core/planning";
@@ -20,7 +21,7 @@ export default function HomePaymentContext({ costs, month, planning, selectedKey
   const de = locale === "de";
   const t = (a: string, b: string) => de ? a : b;
   const data = readPlanningData(planning);
-  const list = monthChecklist(costs, month, data.paidPayments, data.actualPayments);
+  const list = monthChecklist(costs, month, data.paidPayments, data.actualPayments, data.paymentAdjustments);
   const selected = list.payments.find(p => paymentKey({costId:p.cost.id, month:p.month, date:p.date}) === selectedKey);
   if (!selected) return null;
   const closed = data.monthReviews?.some(review => review.month === month);
@@ -36,7 +37,7 @@ export default function HomePaymentContext({ costs, month, planning, selectedKey
     {payment ? <>
       <h3 tabIndex={-1} data-home-context-heading className="centre-context-title outline-none">{payment.cost.name}</h3>
       <p data-private-value className="centre-context-amount">{payment.estimated ? t("ca. ", "approx. ") : ""}{money(payment.cost.amount)}</p>
-      <p className="centre-caption">{payment.date ? new Intl.DateTimeFormat(de ? "de-AT" : "en-GB", {day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(`${payment.date}T00:00:00Z`)) : t("Zahlungstermin fehlt", "Payment date missing")}{" · "}{paymentIsPaid(payment, data.paidPayments ?? []) ? t("Bezahlt", "Paid") : closed ? t("Monat abgeschlossen", "Month closed") : t("Noch offen", "Still unpaid")}{!closed && payment.date && payment.date < localToday() && !paymentIsPaid(payment, data.paidPayments ?? []) ? ` · ${t("überfällig", "overdue")}` : ""}</p>
+      <p className="centre-caption">{payment.date ? new Intl.DateTimeFormat(de ? "de-AT" : "en-GB", {day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(`${payment.date}T00:00:00Z`)) : t("Zahlungstermin fehlt", "Payment date missing")}{" · "}{payment.adjustment ? adjustmentStatusLabel(payment.adjustment.status,locale) : paymentIsPaid(payment, data.paidPayments ?? []) ? t("Bezahlt", "Paid") : closed ? t("Monat abgeschlossen", "Month closed") : t("Noch offen", "Still unpaid")}{!closed && payment.cost.amount>0 && payment.date && payment.date < localToday() && !paymentIsPaid(payment, data.paidPayments ?? []) ? ` · ${t("überfällig", "overdue")}` : ""}</p>
       <dl className="centre-detail"><dt>{t("Wiederholung", "Repeats")}</dt><dd>{frequencies[payment.cost.frequency]}</dd></dl>
       <button type="button" onClick={event => onEdit(costs.find(cost => cost.id === payment.cost.id) ?? payment.cost,event.currentTarget)} className="eavesence-pill-button home-dashboard-action home-outlined-action">{t("Kosten bearbeiten", "Edit cost")}</button>
       {payment.cost.variableAmount && <p className="centre-caption mt-2">{t("Den tatsächlichen Rechnungsbetrag änderst du direkt in der Zahlungsliste.", "Edit the actual invoice amount directly in the payment list.")}</p>}
