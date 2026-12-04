@@ -416,3 +416,31 @@ for(const locale of ['de','en'])test(`app month centre and income draft stay con
  await page.screenshot({path:info.outputPath(`app-month-centre-${locale}.png`)});
  await page.getByRole('button',{name:t('Kontostand aktualisieren','Update account balance'),exact:true}).click();await expect(page.getByRole('textbox',{name:t('Aktueller Kontostand','Current account balance'),exact:true})).toBeFocused();expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('eavesence-mobile-profile-v1')!).planning.cash.balance)).toBe(1400);
 });
+
+for(const locale of ['de','en']) test(`native recurring budget extras persist and keep cash unchanged ${locale}`,async({page})=>{
+  const t=(a:string,b:string)=>locale==='de'?a:b;
+  await show(page,locale,320,true);
+  await page.evaluate(()=>{
+    const p=JSON.parse(localStorage.getItem('eavesence-mobile-profile-v1')!);
+    Object.assign(p,{variableMonthly:500,goalMonthly:100,incomeExtras:[{id:'13',kind:'salary13',amount:2400,month:6},{id:'14',kind:'salary14',amount:2400,month:11},{id:'once',kind:'bonus',amount:600,month:12,year:2026}],planning:{goals:[],reserves:[],checks:[],cash:{balance:1000,asOf:'2026-12-04',payday:'2026-12-25',protected:0,everydayRemaining:0}}});
+    localStorage.setItem('eavesence-mobile-profile-v1',JSON.stringify(p));
+    localStorage.setItem('eavesence-mobile-costs-v1',JSON.stringify([{id:'rent',name:'Rent',amount:800,category:'housing',frequency:'monthly',nextDueDate:'2026-12-05',updatedAt:'2026-12-04T12:00:00Z'}]));
+  });
+  await mountApp(page,locale);
+  async function budget(){
+    await page.getByRole('tab',{name:'Plan',exact:true}).click();
+    await page.getByRole('tab',{name:t('Monatsbudget','Monthly budget'),exact:true}).click();
+  }
+  await budget();
+  const choice=page.getByRole('checkbox',{name:t('Wiederkehrende Sonderzahlungen berücksichtigen','Include recurring salary extras')});
+  await expect(choice).not.toBeChecked();
+  await expect(page.getByText(t('1.100,00','1,100.00'),{exact:false})).toBeVisible();
+  await choice.click();await expect(choice).toBeChecked();
+  await expect(page.getByText(t('1.500,00','1,500.00'),{exact:false})).toBeVisible();
+  const p=await page.evaluate(()=>JSON.parse(localStorage.getItem('eavesence-mobile-profile-v1')!));
+  expect(p.incomeAmount).toBe(2400);expect(p.planning.cash.balance).toBe(1000);expect(p.planning.includeRecurringExtrasInBudget).toBe(true);
+  await mountApp(page,locale);await budget();await expect(choice).toBeChecked();
+  await choice.click();await expect(choice).not.toBeChecked();
+  await expect(page.getByText(t('1.100,00','1,100.00'),{exact:false})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

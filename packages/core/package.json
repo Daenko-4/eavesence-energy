@@ -18,6 +18,7 @@
     "./usePaymentChecklist": "./src/usePaymentChecklist.ts",
     "./tileSymbols": "./src/tileSymbols.ts",
     "./salaryGrowth": "./src/salaryGrowth.ts",
+    "./useBudgetExtras": "./src/useBudgetExtras.ts",
     "./useSalaryGrowth": "./src/useSalaryGrowth.ts",
     "./income": "./src/income.ts",
     "./monthlyOutlook": "./src/monthlyOutlook.ts",
