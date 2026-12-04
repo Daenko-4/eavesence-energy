@@ -20,6 +20,7 @@ export function usePaymentChecklist(costs: HouseholdCost[], data: PlanningData |
   const actual=planning.actualPayments??[],list = monthChecklist(costs,month,paid,actual,planning.paymentAdjustments),review=monthlyReview(list),closed=planning.monthReviews?.find(r=>r.month===month);
   const [adjusting,setAdjusting]=useState<MonthPayment|null>(null),[adjustmentMode,setAdjustmentMode]=useState<PaymentAdjustment['kind']>('credit'),[adjustmentValue,setAdjustmentValue]=useState(''),[recurring,setRecurring]=useState(false);
   const [editing,setEditing]=useState<MonthPayment|null>(null),[amount,setAmount]=useState('');
+  const liveAdjustment=adjusting?.month===month?list.payments.find(p=>p.cost.id===adjusting.cost.id&&p.date===adjusting.date&&p.cost.updatedAt===adjusting.cost.updatedAt&&p.cost.frequency===adjusting.cost.frequency&&(p.cost.nextDueDate||null)===(adjusting.cost.nextDueDate||null)):undefined;
   function editAmount(payment:MonthPayment){setAdjusting(null);if(planning.monthReviews?.some(r=>r.month===payment.month)||saving.current)return;setEditing(payment);setAmount(payment.estimated?'':String(payment.cost.amount));setError('');}
   async function persist(next:PlanningData){
     if(saving.current)return false;saving.current=true;setBusy(true);setError('');
@@ -39,12 +40,12 @@ export function usePaymentChecklist(costs: HouseholdCost[], data: PlanningData |
   function instructionTime() {
     return paymentInstructionTime(actual,planning.paymentAdjustments??[]);
   }
-  function canAdjust(p:MonthPayment) {return p.month>=current&&!planning.monthReviews?.some(r=>r.month===p.month)&&!paymentIsPaid(p,paid);}
+  function canAdjust(p:MonthPayment) {return p.month>=current&&!planning.monthReviews?.some(r=>r.month===p.month)&&!paid.some(row=>paymentKey(row)===paymentKey({costId:p.cost.id,month:p.month,date:p.date})&&row.frequency===p.cost.frequency&&row.anchor===(p.cost.nextDueDate||null));}
   const creditBefore=(p:MonthPayment)=>Math.round(((p.creditRemaining??0)+(p.adjustment?.creditUsed??0))*100)/100;
   function chooseAdjustmentMode(kind:PaymentAdjustment['kind']) {
     if(saving.current)return;setAdjustmentMode(kind);
-    if(adjusting&&kind==='resume')setAdjustmentValue(String(adjusting.plannedAmount??adjusting.cost.amount));
-    if(adjusting&&kind==='credit')setAdjustmentValue(creditBefore(adjusting)>0?String(creditBefore(adjusting)):'');
+    if(liveAdjustment&&kind==='resume')setAdjustmentValue(String(liveAdjustment.plannedAmount??liveAdjustment.cost.amount));
+    if(liveAdjustment&&kind==='credit')setAdjustmentValue(creditBefore(liveAdjustment)>0?String(creditBefore(liveAdjustment)):'');
   }
   function adjust(payment:MonthPayment) {
     if(!canAdjust(payment)||saving.current)return;
@@ -52,7 +53,7 @@ export function usePaymentChecklist(costs: HouseholdCost[], data: PlanningData |
     setAdjustmentValue(payment.paused?String(payment.plannedAmount??payment.cost.amount):creditBefore(payment)>0?String(creditBefore(payment)):'');
   }
   async function saveAdjustment() {
-    if(!adjusting || adjusting.month!==month || !canAdjust(adjusting))return false;
+    if(!adjusting || !liveAdjustment || !canAdjust(liveAdjustment))return false;
     const source=costs.find(c=>c.id===adjusting.cost.id);if(!source)return false;
     const value=parseMoney(adjustmentValue,de?'de':'en');
     if((adjustmentMode==='credit'||adjustmentMode==='resume')&&(!Number.isFinite(value)||value<0||value>1e9||adjustmentMode==='resume'&&value<=0)) {
@@ -60,7 +61,7 @@ export function usePaymentChecklist(costs: HouseholdCost[], data: PlanningData |
     }
     if((planning.paymentAdjustments?.length??0)>=2000){setError(de?'Die maximale Zahl gespeicherter Anpassungen ist erreicht.':'The maximum number of saved adjustments has been reached.');return false;}
     const createdAt=instructionTime();
-    const entry:PaymentAdjustment={id:createPaymentAdjustmentId(),costId:source.id,month:adjusting.month,date:adjusting.date,frequency:source.frequency,anchor:source.nextDueDate||null,baseAmount:adjusting.plannedAmount??source.amount,kind:adjustmentMode,createdAt,...(adjustmentMode==='credit'||adjustmentMode==='resume'?{value:Math.round(value*100)/100}:{}),...(adjustmentMode==='resume'?{recurring}:{})};
+    const entry:PaymentAdjustment={id:createPaymentAdjustmentId(),costId:source.id,month:adjusting.month,date:adjusting.date,frequency:source.frequency,anchor:source.nextDueDate||null,baseAmount:liveAdjustment.plannedAmount??source.amount,kind:adjustmentMode,createdAt,...(adjustmentMode==='credit'||adjustmentMode==='resume'?{value:Math.round(value*100)/100}:{}),...(adjustmentMode==='resume'?{recurring}:{})};
     const saved=await persist({...planning,paymentAdjustments:[...(planning.paymentAdjustments??[]),entry],...(planning.cash?{cash:{...planning.cash,needsRefresh:true}}:{})});
     if(saved)setAdjusting(null);return saved;
   }
@@ -83,8 +84,8 @@ export function usePaymentChecklist(costs: HouseholdCost[], data: PlanningData |
   }
   const staleAdjustmentCosts=costs.filter(cost=>{
     const events=(planning.paymentAdjustments??[]).filter(a=>a.costId===cost.id);
-    const stale=events.filter(a=>a.frequency!==cost.frequency||a.anchor!==(cost.nextDueDate||null)).map(a=>a.createdAt).sort().at(-1);
-    return stale&&!events.some(a=>a.frequency===cost.frequency&&a.anchor===(cost.nextDueDate||null)&&a.createdAt>stale);
+    const stale=events.filter(a=>a.frequency!==cost.frequency||a.anchor!==(cost.nextDueDate||null)).map(a=>a.createdAt).sort((a,b)=>Date.parse(a)-Date.parse(b)).at(-1);
+    return stale&&!events.some(a=>a.frequency===cost.frequency&&a.anchor===(cost.nextDueDate||null)&&Date.parse(a.createdAt)>Date.parse(stale));
   });
-  return {...list,staleAdjustmentCosts,adjusting:adjusting?.month===month?adjusting:null,adjustmentMode,setAdjustmentMode:chooseAdjustmentMode,adjustmentValue,setAdjustmentValue,recurring,setRecurring,adjust,canAdjust,saveAdjustment,cancelAdjustment:()=>{setAdjusting(null);setError('');},closed,review,editing:editing?.month===month?editing:null,amount,setAmount,editAmount,saveAmount,cancelAmount:()=>setEditing(null),closeMonth,reopenMonth,today:localToday(),month,current,busy,error,isClosed:(p:MonthPayment)=>!!planning.monthReviews?.some(r=>r.month===p.month),isPaid:(p:MonthPayment)=>paymentIsPaid(p,paid),toggle,previous:()=>choose(shiftPlanningMonth(month,-1)),next:()=>choose(shiftPlanningMonth(month,1)),reset:()=>choose(null)};
+  return {...list,staleAdjustmentCosts,adjusting:liveAdjustment&&canAdjust(liveAdjustment)?liveAdjustment:null,adjustmentMode,setAdjustmentMode:chooseAdjustmentMode,adjustmentValue,setAdjustmentValue,recurring,setRecurring,adjust,canAdjust,saveAdjustment,cancelAdjustment:()=>{setAdjusting(null);setError('');},closed,review,editing:editing?.month===month?editing:null,amount,setAmount,editAmount,saveAmount,cancelAmount:()=>setEditing(null),closeMonth,reopenMonth,today:localToday(),month,current,busy,error,isClosed:(p:MonthPayment)=>!!planning.monthReviews?.some(r=>r.month===p.month),isPaid:(p:MonthPayment)=>paymentIsPaid(p,paid),toggle,previous:()=>choose(shiftPlanningMonth(month,-1)),next:()=>choose(shiftPlanningMonth(month,1)),reset:()=>choose(null)};
 }

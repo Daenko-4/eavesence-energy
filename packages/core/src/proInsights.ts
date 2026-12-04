@@ -27,6 +27,7 @@ export function variablePlanSuggestions(costs: HouseholdCost[], value: PlanningD
   return costs.filter(cost => cost.variableAmount).flatMap(cost => {
     const rows = (data.actualPayments ?? []).filter(row => {
       if (row.estimated || !sameSchedule(row,cost) || row.month < earliest || row.month > today.slice(0,7) || (row.date !== null && row.date > today)) return false;
+      if(resolvePayment({cost,month:row.month,date:row.date},data.actualPayments,data.paymentAdjustments,data.paidPayments).adjustment)return false;
       return row.date === null ? !cost.nextDueDate && cost.frequency === 'monthly' : paymentsForMonth([cost],row.month).payments.some(p => p.date === row.date);
     }).sort((a,b) => (b.date ?? `${b.month}-01`).localeCompare(a.date ?? `${a.month}-01`)).slice(0,6);
     if (rows.length < 3) return [];

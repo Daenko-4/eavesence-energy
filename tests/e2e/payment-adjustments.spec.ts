@@ -67,7 +67,13 @@ for(const locale of ['de','en']) {
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('eavesence-home-profile-v1')!).planning.paymentAdjustments)).toBeUndefined();
   await page.evaluate(()=>(window as unknown as {restore:()=>void}).restore());
   await form(page).getByRole('button',{name:t('Abbrechen','Cancel'),exact:true}).click();
-  await page.locator('[data-payment-group="open"]').getByRole('checkbox').click();
+  await open(page);
+  await page.evaluate(()=>{
+    const key='eavesence-home-profile-v1',p=JSON.parse(localStorage.getItem(key)!);
+    p.planning.paidPayments=[{costId:'electric',month:'2026-12',date:'2026-12-10',frequency:'monthly',anchor:'2026-12-10',amount:80,paidAt:'2026-12-04T12:00:00Z'}];
+    const value=JSON.stringify(p);localStorage.setItem(key,value);window.dispatchEvent(new StorageEvent('storage',{key,newValue:value,storageArea:localStorage}));
+  });
+  await expect(form(page)).toHaveCount(0);
   await page.locator('[data-payment-group="paid"] > summary').click();
   await expect(page.getByRole('button',{name:`Electricity · ${t('Zahlung anpassen','Adjust payment')}`,exact:true})).toHaveCount(0);
  });

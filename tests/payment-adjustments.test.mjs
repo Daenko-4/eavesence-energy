@@ -4,8 +4,8 @@ import { monthChecklist, monthlyReview, togglePayment, saveActualPayment } from 
 import { readPaymentAdjustments } from '../packages/core/src/paymentAdjustments.ts';
 import { readPlanningData, readPlanningBackup } from '../packages/core/src/planning.ts';
 import { monthlyOutlook } from '../packages/core/src/monthlyOutlook.ts';
-import { paydayForecast, evidencedSavings } from '../packages/core/src/homeValue.ts';
-import { forecast90Days, compareSwitch } from '../packages/core/src/proInsights.ts';
+import { paydayForecast, evidencedSavings, confirmSavingsChange } from '../packages/core/src/homeValue.ts';
+import { forecast90Days, compareSwitch, variablePlanSuggestions } from '../packages/core/src/proInsights.ts';
 import { createSavingsPlan } from '../packages/core/src/savingsPlan.ts';
 import { createHouseholdProfile, createHouseholdBackup, readHouseholdBackup } from '../src/lib/household.ts';
 import { convertWebBackup } from '../apps/mobile/src/webBackup.ts';
@@ -123,4 +123,36 @@ test('fully paused undated monthly payments do not block payday planning, but a 
  assert.equal(paydayForecast([undated],cash,500,'2026-12-04',[],[],[paused]).missingDates,0);
  const credit={...action('credit','2026-12',100),date:null,anchor:null};
  assert.equal(paydayForecast([undated],cash,500,'2026-12-04',[],[],[credit]).missingDates,1);
+});
+
+test('confirming a lower tariff preserves earlier covered payments and allocates only the new future instalment',()=>{
+ const c={...cost,nextDueDate:'2026-12-01'};
+ const credit={...action('credit','2026-12',200),date:'2026-12-01',anchor:c.nextDueDate};
+ const saving={id:'saving',costId:c.id,name:c.name,originalAmount:80,newAmount:60,frequency:'monthly',nextDueDate:c.nextDueDate,effectiveMonth:'2026-12',status:'planned'};
+ const changed=confirmSavingsChange([c],[saving],saving,'2026-12-04',{...readPlanningData({}),paymentAdjustments:[credit]});
+ const row=month=>monthChecklist(changed.costs,month,changed.planning.paidPayments,changed.planning.actualPayments,changed.planning.paymentAdjustments).payments[0];
+ assert.equal(row('2026-12').cost.amount,0);assert.equal(row('2026-12').creditRemaining,120);
+ assert.equal(row('2027-01').cost.amount,0);assert.equal(row('2027-01').creditRemaining,60);
+ assert.equal(row('2027-02').cost.amount,0);assert.equal(row('2027-03').cost.amount,60);
+ assert.equal(changed.costs[0].priceChanges.at(-1).to,60);
+ assert.ok(readPlanningBackup(changed.planning));
+});
+
+test('a tariff changed after Austrian midnight does not reallocate the previous day credit',()=>{
+ const previous=process.env.TZ;process.env.TZ='Europe/Vienna';
+ try {
+  const c={...cost,amount:60,nextDueDate:'2026-12-03',updatedAt:'2026-12-03T23:30:00Z',priceChanges:[{from:80,to:60,frequency:'monthly',changedAt:'2026-12-03T23:30:00Z'}]};
+  const credit={...action('credit','2026-12',200),date:'2026-12-03',anchor:c.nextDueDate,createdAt:'2026-12-03T10:00:00Z'};
+  const row=month=>monthChecklist([c],month,[],[],[credit]).payments[0];
+  assert.equal(row('2026-12').creditRemaining,120);assert.equal(row('2027-01').creditRemaining,60);
+ } finally {if(previous===undefined)delete process.env.TZ;else process.env.TZ=previous;}
+});
+
+test('credit-adjusted net invoices are not learned as a permanently lower variable plan',()=>{
+ const c={...cost,variableAmount:true,nextDueDate:'2026-10-01'};
+ const credit={...action('credit','2026-10',480),date:'2026-10-01',anchor:c.nextDueDate,createdAt:'2026-09-30T12:00:00Z'};
+ const actualPayments=['2026-10','2026-11','2026-12'].map(month=>({costId:c.id,month,date:`${month}-01`,amount:20,plannedAmount:80,frequency:'monthly',anchor:c.nextDueDate,updatedAt:`${month}-02T12:00:00Z`}));
+ assert.equal(variablePlanSuggestions([c],{...readPlanningData({}),paymentAdjustments:[credit],actualPayments},'2026-12-20').length,0);
+ const paid=[{costId:c.id,month:'2026-12',date:'2026-12-01',amount:80,frequency:'monthly',anchor:c.nextDueDate,paidAt:'2026-12-02T12:00:00Z'}];
+ const legacy=monthChecklist([c],'2026-12',paid,[],[credit]);assert.equal(legacy.payments[0].estimated,true);
 });
