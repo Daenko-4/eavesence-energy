@@ -1,8 +1,11 @@
+import { resolvePayment, type ActualPayment, type PaidPayment } from './paymentChecklist.ts';
+import { regularPaymentAmount, type PaymentAdjustment } from './paymentAdjustments.ts';
 import { projectedSalary, type SalaryGrowth } from './salaryGrowth.ts';
 import { parseIncomeAmount, extraIncomeForMonth, readIncomeExtras, readAdditionalIncome, additionalIncomeForMonth, type AdditionalIncome, type IncomeExtra } from "./income.ts";
 import { monthlyCost, paymentsForMonth, type HouseholdCost, type HouseholdCostFrequency } from "./householdCosts.ts";
 
 export type SavingsPlanInput = {
+  paymentAdjustments?:PaymentAdjustment[]; actualPayments?:ActualPayment[]; paidPayments?:PaidPayment[];
   incomeMonthly: number;
   salaryGrowth?: SalaryGrowth;
   incomeIsAnnualAverage?: boolean;
@@ -99,8 +102,9 @@ export function compareSavingsActions(input: SavingsPlanInput, actions: SavingsA
     const saved = unique.filter(action => action.effectiveMonth <= month.month).reduce((sum, action) => {
       const cost = input.costs.find(c => c.id === action.costId)!;
       const delta = action.originalAmount - action.newAmount;
+      if (!cost.nextDueDate && resolvePayment({cost,month:month.month,date:null},input.actualPayments,input.paymentAdjustments,input.paidPayments).adjustment)return sum;
       if (!cost.nextDueDate) return sum + (action.savingsFrom && month.month < action.savingsFrom.slice(0,7) ? 0 : monthlyCost(delta, cost.frequency));
-      const dates = paymentsForMonth([cost], month.month).payments.filter(p => (!action.savingsFrom || p.date >= action.savingsFrom) && !action.excludedDates?.includes(p.date));
+      const dates = paymentsForMonth([cost], month.month).payments.filter(p => !resolvePayment({...p,month:month.month},input.actualPayments,input.paymentAdjustments,input.paidPayments).adjustment && (!action.savingsFrom || p.date >= action.savingsFrom) && !action.excludedDates?.includes(p.date));
       return sum + dates.length * delta;
     }, 0);
     const fixed = month.fixed - saved;
@@ -122,7 +126,7 @@ export function createSavingsPlan(input: SavingsPlanInput) {
   if (![incomeMonthly, bufferMonthly, goalMonthly].every(safe) ||
     (variableMonthly !== null && !safe(variableMonthly)) || !validMonth(startMonth) || readIncomeExtras(input.incomeExtras) === null || readAdditionalIncome(input.additionalIncome) === null) return null;
 
-  const averageFixed = costs.reduce((sum, cost) => sum + monthlyCost(cost.amount, cost.frequency), 0);
+  const averageFixed = costs.reduce((sum, cost) => sum + monthlyCost(regularPaymentAmount(cost,startMonth,input.paymentAdjustments), cost.frequency), 0);
   const undatedCount = costs.filter((cost) => !cost.nextDueDate).length;
   const averageRoom = incomeMonthly - averageFixed - (variableMonthly ?? 0) - bufferMonthly;
   const months = Array.from({ length: 12 }, (_, offset) => {
@@ -132,7 +136,9 @@ export function createSavingsPlan(input: SavingsPlanInput) {
     const scheduled = paymentsForMonth(costs, key);
     const unplannedAverage = costs.filter((cost) => !cost.nextDueDate)
       .reduce((sum, cost) => sum + monthlyCost(cost.amount, cost.frequency), 0);
-    const fixed = scheduled.total + unplannedAverage;
+    const adjusted=scheduled.payments.map(p=>resolvePayment({...p,month:key},input.actualPayments,input.paymentAdjustments,input.paidPayments));
+    const monthlyUndated=costs.filter(c=>!c.nextDueDate&&c.frequency==='monthly').reduce((sum,c)=>sum+resolvePayment({cost:c,month:key,date:null},input.actualPayments,input.paymentAdjustments,input.paidPayments).cost.amount-c.amount,0);
+    const fixed = adjusted.reduce((sum,p)=>sum+p.cost.amount,0) + unplannedAverage + monthlyUndated;
     const extraIncome = extraIncomeForMonth(input.incomeExtras ?? [], key) + additionalIncomeForMonth(input.additionalIncome, key);
     const regularIncome = projectedSalary(incomeMonthly, key, input.incomeIsAnnualAverage ? undefined : input.salaryGrowth);
     const remaining = regularIncome + extraIncome - fixed - (variableMonthly ?? 0) - bufferMonthly;

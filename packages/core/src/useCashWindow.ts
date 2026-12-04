@@ -36,10 +36,11 @@ export function useCashWindow(
     today,
     p.paidPayments,
     p.actualPayments,
+    p.paymentAdjustments,
   );
   // Preview dated bills before saving, so the deductions are visible during setup.
   const draftCash = readCashWindow({ balance: 0, asOf: today, payday, protected: 0, everydayRemaining: null });
-  const preview = paydayForecast(input.costs, draftCash, input.variableMonthly, today, p.paidPayments, p.actualPayments);
+  const preview = paydayForecast(input.costs, draftCash, input.variableMonthly, today, p.paidPayments, p.actualPayments, p.paymentAdjustments);
   const suggestedEveryday = preview?.everyday == null ? null : Math.round(preview.everyday * 100) / 100;
   const locale = de ? "de" : "en";
   const draft = readCashWindow({
@@ -49,7 +50,7 @@ export function useCashWindow(
     protected: protectedAmount.trim() ? parseMoney(protectedAmount, locale) : 0,
     everydayRemaining: parseMoney(everyday, locale),
   });
-  const draftForecast = paydayForecast(input.costs, draft, input.variableMonthly, today, p.paidPayments, p.actualPayments);
+  const draftForecast = paydayForecast(input.costs, draft, input.variableMonthly, today, p.paidPayments, p.actualPayments, p.paymentAdjustments);
   const saving=useRef(false);
   function validate(): CashInputField | null {
     const invalid = (field: CashInputField, message: string) => {
@@ -98,8 +99,8 @@ export function useCashWindow(
     }
   }
   return {
-    bills: paydayPayments(input.costs,cash,today).map(b=>({...resolvePayment(b,p.actualPayments??[]),date:b.date})),
-    previewBills: paydayPayments(input.costs,draftCash,today).map(b=>({...resolvePayment(b,p.actualPayments??[]),date:b.date})),
+    bills: paydayPayments(input.costs,cash,today).map(b=>({...resolvePayment(b,p.actualPayments??[],p.paymentAdjustments,p.paidPayments),date:b.date})).filter(b=>b.cost.amount>0||!b.adjustment),
+    previewBills: paydayPayments(input.costs,draftCash,today).map(b=>({...resolvePayment(b,p.actualPayments??[],p.paymentAdjustments,p.paidPayments),date:b.date})).filter(b=>b.cost.amount>0||!b.adjustment),
     preview,
     suggestedEveryday,
     balance,

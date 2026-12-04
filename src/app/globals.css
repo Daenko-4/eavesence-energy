@@ -1701,3 +1701,14 @@ html[data-private-values="true"] :is(main, [role="dialog"]) :is(input[inputmode=
   .header-with-value-privacy [data-header-mobile-logo] svg { width: 26px; height: 26px; }
   .header-with-value-privacy .brand-wordmark { font-size: .65rem; }
 }
+
+/* Provider credits and payment pauses remain distinct from paid rows. */
+.payment-adjustment-status { flex: 0 0 calc(100% - 44px); margin-left: 44px; grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: baseline; font-size: 12px; line-height: 1.5; padding: .35rem .65rem; border-radius: .65rem; background: #e6f5ed; color: #196441; }
+.payment-adjustment-status[data-tone="pause"] { background: #fff1dc; color: #815900; }
+.payment-adjustment-status > span:first-child { font-weight: 650; }
+.payment-adjustment-trigger { flex: 0 0 calc(100% - 44px); margin-left: 44px; text-align: left; grid-column: 2 / -1; justify-self: start; min-height: 44px; font-size: 12px; font-weight: 600; color: #52605b; text-decoration: underline; text-underline-offset: 3px; }
+.payment-adjustment-editor { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid #cddbd0; border-radius: 14px; background: #f4f6f2; }
+.payment-adjustment-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.payment-adjustment-options button { min-height: 44px; padding: 8px 12px; border: 1px solid #cddbd0; border-radius: 18px; font-size: 12px; text-align: left; background: white; }
+.payment-adjustment-options button[aria-pressed="true"] { background: #24272c; color: #fff; border-color: #24272c; }
+.home-payment-row:has(.payment-adjustment-trigger) { flex-wrap: wrap; }

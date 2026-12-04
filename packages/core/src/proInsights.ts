@@ -1,8 +1,9 @@
+import { regularPaymentAmount } from './paymentAdjustments.ts';
 import { projectedSalary } from './salaryGrowth.ts';
 import { paymentsForMonth, type HouseholdCost } from './householdCosts.ts';
 import { localToday, paydayForecast, validDay } from './homeValue.ts';
 import { extraIncomeForMonth, readAdditionalIncome, readIncomeExtras } from './income.ts';
-import { paymentIsPaid, paymentKey, resolvePayment } from './paymentChecklist.ts';
+import { paymentIsPaid, requiresPaymentDate, paymentKey, resolvePayment } from './paymentChecklist.ts';
 import { readPlanningData, shiftPlanningMonth, type PlanningData } from './planning.ts';
 import type { SavingsPlanInput } from './savingsPlan.ts';
 
@@ -26,6 +27,7 @@ export function variablePlanSuggestions(costs: HouseholdCost[], value: PlanningD
   return costs.filter(cost => cost.variableAmount).flatMap(cost => {
     const rows = (data.actualPayments ?? []).filter(row => {
       if (row.estimated || !sameSchedule(row,cost) || row.month < earliest || row.month > today.slice(0,7) || (row.date !== null && row.date > today)) return false;
+      if(resolvePayment({cost,month:row.month,date:row.date},data.actualPayments,data.paymentAdjustments,data.paidPayments).adjustment)return false;
       return row.date === null ? !cost.nextDueDate && cost.frequency === 'monthly' : paymentsForMonth([cost],row.month).payments.some(p => p.date === row.date);
     }).sort((a,b) => (b.date ?? `${b.month}-01`).localeCompare(a.date ?? `${a.month}-01`)).slice(0,6);
     if (rows.length < 3) return [];
@@ -52,7 +54,7 @@ export function applyVariablePlan(costs:HouseholdCost[], value:PlanningData|unde
 export type ForecastInput = SavingsPlanInput & {incomeKnown?:boolean; incomeIsAnnualAverage?:boolean};
 export function forecast90Days(input:ForecastInput,value:PlanningData|undefined,today=localToday()) {
   const data=readPlanningData(value), cash=data.cash, end=validDay(today)?plusDays(today,89):today;
-  const missingDates=input.costs.filter(c=>!validDay(c.nextDueDate));
+  const missingDates=input.costs.filter(c=>requiresPaymentDate(c,today.slice(0,7),end.slice(0,7),data.actualPayments,data.paymentAdjustments,data.paidPayments));
   const reason = !validDay(today) || !cash || cash.asOf!==today || cash.needsRefresh || cash.payday<=today || (Date.parse(cash.payday)-Date.parse(today))/86400000>90 ? 'balance'
     : input.incomeKnown===false || input.incomeIsAnnualAverage || !Number.isFinite(input.incomeMonthly) || input.incomeMonthly<0 ? 'income'
     : input.variableMonthly===null || !Number.isFinite(input.variableMonthly) || input.variableMonthly<0 ? 'everyday'
@@ -65,8 +67,8 @@ export function forecast90Days(input:ForecastInput,value:PlanningData|undefined,
   for(let month=today.slice(0,7);month<=end.slice(0,7);month=shiftPlanningMonth(month,1)){
     for(const raw of paymentsForMonth(input.costs,month).payments){
       if(raw.date>end)continue;
-      const payment=resolvePayment({...raw,month},data.actualPayments);
-      if(paymentIsPaid(payment,data.paidPayments??[]))continue;
+      const payment=resolvePayment({...raw,month},data.actualPayments,data.paymentAdjustments,data.paidPayments);
+      if(paymentIsPaid(payment,data.paidPayments??[]) || payment.cost.amount===0&&payment.adjustment)continue;
       const event=at(raw.date);event.bills+=payment.cost.amount;event.estimated+=payment.estimated?1:0;
       if(raw.date<today)overdue++;
     }
@@ -121,14 +123,17 @@ export function readSwitchPlans(value:unknown):SwitchPlan[]{
 export function compareSwitch(input:SavingsPlanInput,value:PlanningData|undefined,draft:SwitchDraft,today=localToday()) {
   const cost=input.costs.find(c=>c.id===draft.costId), {newAmount,start,fee,overlapMonths}=draft;
   if(!cost||cost.variableAmount||cost.frequency!=='monthly'||!validDay(cost.nextDueDate)||!validDay(today)||!validDay(start)||start>'9996-12-31'||start<today||!Number.isFinite(newAmount)||newAmount<0||newAmount>=cost.amount||!Number.isFinite(fee)||fee<0||!Number.isInteger(overlapMonths)||overlapMonths<0||overlapMonths>12)return null;
-  const data=readPlanningData(value),comparisonEnd=plusDays(monthlyDate(start,24),-1),end=plusDays(monthlyDate(start,25),-1),overlapEnd=monthlyDate(start,overlapMonths);
+  const data=readPlanningData(value);
+  const regularAmount=regularPaymentAmount(cost,start.slice(0,7),data.paymentAdjustments);
+  if(newAmount>=regularAmount)return null;
+  const comparisonEnd=plusDays(monthlyDate(start,24),-1),end=plusDays(monthlyDate(start,25),-1),overlapEnd=monthlyDate(start,overlapMonths);
   const delta=new Map<string,number>();
   const add=(date:string,amount:number)=>delta.set(date,(delta.get(date)??0)+amount);
   let overlapCost=0,knownInvoices=0;
   for(let month=start.slice(0,7);month<=end.slice(0,7);month=shiftPlanningMonth(month,1)){
     for(const raw of paymentsForMonth([cost],month).payments){
       if(raw.date<start||raw.date>end)continue;
-      const p=resolvePayment({...raw,month},data.actualPayments);
+      const p=resolvePayment({...raw,month},data.actualPayments,data.paymentAdjustments,data.paidPayments);
       if(paymentIsPaid(p,data.paidPayments??[]))continue;
       const known=(data.actualPayments??[]).some(a=>sameSchedule(a,cost)&&a.date===raw.date&&a.month===month);
       if(raw.date<overlapEnd){overlapCost+=p.cost.amount;continue;}
@@ -151,7 +156,7 @@ export function compareSwitch(input:SavingsPlanInput,value:PlanningData|undefine
   // is not mistaken for recovered costs. Report the actual date, not a month-end proxy.
   let futureMinimum=Infinity;let breakEven:string|null=null;
   for(let i=ledger.length-1;i>=0;i--){futureMinimum=Math.min(futureMinimum,ledger[i].cumulative);if(ledger[i].date<=comparisonEnd&&futureMinimum>=-.005)breakEven=ledger[i].date;}
-  const forecast=paydayForecast(input.costs,data.cash,input.variableMonthly,today,data.paidPayments,data.actualPayments);
+  const forecast=paydayForecast(input.costs,data.cash,input.variableMonthly,today,data.paidPayments,data.actualPayments,data.paymentAdjustments);
   const complete=forecast&&forecast.remaining!==null&&forecast.missingDates===0;
-  return {monthlySaving:cents(cost.amount-newAmount),fee,overlapCost:cents(overlapCost),knownInvoices,firstYear:cents(months[11].cumulative),secondYear:cents(months[23].cumulative),breakEven,months:months.slice(0,24),before:complete?forecast.remaining:null,after:complete?cents(forecast.remaining!+untilPayday):null,payday:data.cash?.payday??null};
+  return {monthlySaving:cents(regularAmount-newAmount),fee,overlapCost:cents(overlapCost),knownInvoices,firstYear:cents(months[11].cumulative),secondYear:cents(months[23].cumulative),breakEven,months:months.slice(0,24),before:complete?forecast.remaining:null,after:complete?cents(forecast.remaining!+untilPayday):null,payday:data.cash?.payday??null};
 }

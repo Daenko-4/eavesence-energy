@@ -1,3 +1,4 @@
+import { readPaymentAdjustments, type PaymentAdjustment } from './paymentAdjustments.ts';
 import {readSwitchPlans,type SwitchPlan} from "./proInsights.ts";
 import {readMemos,type HomeMemo} from './memos.ts';
 import { readActualPayments, readMonthReviews, readPaidPayments, type ActualPayment, type MonthReview, type PaidPayment } from './paymentChecklist.ts';
@@ -10,13 +11,14 @@ export type NamedGoal = { id: string; name: string; target: number; saved: numbe
 export type BillReserve = { costId: string; saved: number; dueDate?: string };
 export type MonthlyCheck = { month: string; checkedAt: string; incomeMonthly: number; variableMonthly: number; fixedMonthly: number; fingerprint: string };
 export type SubscriptionPlan = {id:string;costId:string;name:string;monthly:number;annual:number;start:string;remindAt:string;memoId?:string;confirmedAt?:string};
-export type PlanningData = { includeRecurringExtrasInBudget?: boolean; salaryGrowth?:SalaryGrowth; switchPlans?:SwitchPlan[]; memos?:HomeMemo[]; goals: NamedGoal[]; reserves: BillReserve[]; checks: MonthlyCheck[]; cash?: CashWindow; paidPayments?: PaidPayment[]; actualPayments?:ActualPayment[]; monthReviews?:MonthReview[]; subscriptionPlans?:SubscriptionPlan[]; quickCheck?: {day:string;checkedAt:string;fingerprint:string}; reviews?: Array<{costId:string;updatedAt:string;until:string}> };
+export type PlanningData = { paymentAdjustments?:PaymentAdjustment[]; includeRecurringExtrasInBudget?: boolean; salaryGrowth?:SalaryGrowth; switchPlans?:SwitchPlan[]; memos?:HomeMemo[]; goals: NamedGoal[]; reserves: BillReserve[]; checks: MonthlyCheck[]; cash?: CashWindow; paidPayments?: PaidPayment[]; actualPayments?:ActualPayment[]; monthReviews?:MonthReview[]; subscriptionPlans?:SubscriptionPlan[]; quickCheck?: {day:string;checkedAt:string;fingerprint:string}; reviews?: Array<{costId:string;updatedAt:string;until:string}> };
 const monthOK = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 const nonnegative = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 export function readPlanningData(value: unknown): PlanningData {
   const data = value && typeof value === 'object' ? value as Partial<PlanningData> : {};
   const unique = <T>(rows: T[], key: (row: T) => string) => rows.filter((row, i) => rows.findIndex(r => key(r) === key(row)) === i);
   return {
+    ...(data.paymentAdjustments!==undefined?{paymentAdjustments:readPaymentAdjustments(data.paymentAdjustments)}:{}),
     ...(typeof data.includeRecurringExtrasInBudget === "boolean" ? {includeRecurringExtrasInBudget:data.includeRecurringExtrasInBudget} : {}),
     ...(readSalaryGrowth(data.salaryGrowth) ? {salaryGrowth:readSalaryGrowth(data.salaryGrowth)} : {}),
     ...(data.switchPlans !== undefined ? {switchPlans:readSwitchPlans(data.switchPlans)} : {}),
@@ -38,7 +40,7 @@ export function readPlanningBackup(value: unknown): PlanningData | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const original = value as Partial<PlanningData>;
   const planning = readPlanningData(original);
-  const collections = ["memos", "goals", "reserves", "checks", "reviews", "paidPayments", "actualPayments", "monthReviews", "subscriptionPlans", "switchPlans"] as const;
+  const collections = ["paymentAdjustments", "memos", "goals", "reserves", "checks", "reviews", "paidPayments", "actualPayments", "monthReviews", "subscriptionPlans", "switchPlans"] as const;
   if (collections.some(key => original[key] !== undefined &&
     (!Array.isArray(original[key]) || original[key]!.length !== planning[key]?.length)) ||
     (original.includeRecurringExtrasInBudget !== undefined && typeof original.includeRecurringExtrasInBudget !== "boolean") ||
@@ -63,6 +65,9 @@ export function goalProgress(goal: NamedGoal, startMonth: string) {
 }
 export function planningFingerprint(input: SavingsPlanInput) {
   const base: unknown[] = [input.incomeMonthly,input.variableMonthly,input.bufferMonthly,input.goalMonthly,[...input.costs].sort((a,b)=>a.id.localeCompare(b.id)).map(c=>[c.id,c.amount,c.frequency,c.nextDueDate,c.cancellationDeadline])];
+  if(input.paymentAdjustments?.length)base.push(input.paymentAdjustments);
+  if(input.actualPayments?.length)base.push(input.actualPayments);
+  if(input.paidPayments?.length)base.push(input.paidPayments);
   if(input.additionalIncome?.length)base.push([...input.additionalIncome].sort((a,b)=>a.id.localeCompare(b.id)).map(e=>[e.id,e.name,e.amount,e.date,e.status]));
   return JSON.stringify(input.incomeExtras?.length ? [...base,[...input.incomeExtras].sort((a,b)=>a.id.localeCompare(b.id)).map(e=>[e.id,e.kind,e.amount,e.month,e.year])] : base);
 }

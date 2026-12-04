@@ -4,7 +4,7 @@ import { createSavingsPlan, type SavingsPlanInput } from './savingsPlan.ts';
 
 export function usePlanning(baseInput: SavingsPlanInput, value: PlanningData | undefined, onSave: (value: PlanningData) => void | Promise<void>, de: boolean) {
   const data=readPlanningData(value);
-  const input={...baseInput,salaryGrowth:baseInput.incomeIsAnnualAverage ? undefined : data.salaryGrowth};
+  const input={...baseInput,paymentAdjustments:data.paymentAdjustments,actualPayments:data.actualPayments,paidPayments:data.paidPayments,salaryGrowth:baseInput.incomeIsAnnualAverage ? undefined : data.salaryGrowth};
   const [error,setError]=useState(''); const [notice,setNotice]=useState(''); const [busy,setBusy]=useState(false);
   const [checkState,setCheckState]=useState({fingerprint:planningFingerprint(input),values:[false,false,false]});
   const [editing,setEditing]=useState<string|null>(null);
@@ -12,7 +12,7 @@ export function usePlanning(baseInput: SavingsPlanInput, value: PlanningData | u
   const [purchaseName,setPurchaseName]=useState(''); const [purchaseAmount,setPurchaseAmount]=useState(''); const [purchaseMonth,setPurchaseMonth]=useState(input.startMonth); const [available,setAvailable]=useState('');
   const [reserveDraft,setReserveDraft]=useState<Record<string,string>>({});
   const number=(v:string)=>v.trim()===''?NaN:Number(v.trim().replace(',','.'));
-  const plan=createSavingsPlan(input);
+  const plan=createSavingsPlan({...input,paymentAdjustments:data.paymentAdjustments,actualPayments:data.actualPayments,paidPayments:data.paidPayments});
   const today=new Date(); const month=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}`;
   const fingerprint=planningFingerprint(input);
   const checks=checkState.fingerprint===fingerprint?checkState.values:[false,false,false];

@@ -1,7 +1,9 @@
+import { paymentInstructionTime, type PaymentAdjustment } from './paymentAdjustments.ts';
 import { parseIncomeAmount } from "./income.ts";
-import { resolvePayment, paymentIsPaid, paymentKey, type ActualPayment, type PaidPayment } from './paymentChecklist.ts';
+import { resolvePayment, requiresPaymentDate, paymentIsPaid, paymentKey, type ActualPayment, type PaidPayment } from './paymentChecklist.ts';
 import {
   createHouseholdCost,
+  upsertHouseholdCost,
   monthlyCost,
   paymentsForMonth,
   type HouseholdCost,
@@ -81,19 +83,22 @@ export function paydayForecast(
   today: string,
   paid: PaidPayment[] = [],
   actual: ActualPayment[] = [],
+  adjustments: PaymentAdjustment[] = [],
 ) {
   if (!cash || cash.needsRefresh || !validDay(today) || cash.asOf !== today || cash.payday <= today)
     return null;
   const days = (Date.parse(cash.payday) - Date.parse(today)) / 86400000;
   if (days > 90) return null;
-  const payments = paydayPayments(costs,cash,today).map(p=>({...resolvePayment(p,actual),date:p.date})).filter(p => !paymentIsPaid(p,paid));
+  const payments = paydayPayments(costs,cash,today).map(p=>({...resolvePayment(p,actual,adjustments,paid),date:p.date})).filter(p => !paymentIsPaid(p,paid)&&!(p.cost.amount===0&&p.adjustment));
   const fixed = payments.reduce((sum, p) => sum + p.cost.amount, 0);
   const everyday =
     cash.everydayRemaining ??
     (variableMonthly === null
       ? null
       : ((variableMonthly * 12) / 365.25) * days);
-  const missingDates = costs.filter((c) => !c.nextDueDate).length;
+  const lastMonth=new Date(Date.parse(cash.payday)-86400000).toISOString().slice(0,7);
+  const missingDateCosts=costs.filter(c=>requiresPaymentDate(c,today.slice(0,7),lastMonth,actual,adjustments,paid));
+  const missingDates = missingDateCosts.length;
   return {
     days,
     overdue: payments.filter(p => p.date < today).length,
@@ -102,6 +107,7 @@ export function paydayForecast(
     estimatedBills:payments.filter(p=>p.estimated).length,
     everyday,
     missingDates,
+    missingDateCosts,
     remaining:
       everyday === null
         ? null
@@ -372,11 +378,16 @@ export function savingsToDate(actions: SavingsAction[], today: string) {
 /** Confirmed tariff changes need a recorded invoice or a paid checkmark for each saving. */
 export function evidencedSavings(actions: SavingsAction[], value: PlanningData | undefined, today: string) {
   const planning = readPlanningData(value);
-  const payments = new Map((planning.paidPayments ?? []).map(payment => [
+  const adjusted = (payment:PaidPayment|ActualPayment) => {
+    const cost:HouseholdCost={id:payment.costId,name:'',category:'other',amount:'plannedAmount' in payment?payment.plannedAmount:payment.amount||1,frequency:payment.frequency,nextDueDate:payment.anchor||'',updatedAt:''};
+    const effect=resolvePayment({cost,month:payment.month,date:payment.date},planning.actualPayments,planning.paymentAdjustments,planning.paidPayments).adjustment;
+    return !!effect;
+  };
+  const payments = new Map((planning.paidPayments ?? []).filter(payment=>!adjusted(payment)).map(payment => [
     paymentKey(payment), { ...payment, recordedOn: payment.paidAt.slice(0, 10) },
   ]));
   for (const payment of planning.actualPayments ?? []) {
-    if (!payment.estimated) {
+    if (!payment.estimated && !adjusted(payment)) {
       payments.set(paymentKey(payment), { ...payment, paidAt: payment.updatedAt, recordedOn: payment.updatedAt.slice(0, 10) });
     }
   }
@@ -425,19 +436,20 @@ export function confirmSavingsChange(
   )
     throw new Error("ACTION_STALE");
   const data = readPlanningData(planning);
-  const earlier = cost ? paymentsForMonth([cost], today.slice(0,7)).payments.filter(p => p.date < today).map(p => ({...p, month: today.slice(0,7)})) : [];
-  if (action.newAmount === 0 && earlier.some(p => !paymentIsPaid(resolvePayment(p, data.actualPayments), data.paidPayments ?? []))) throw new Error("ACTION_UNPAID_HISTORY");
+  const changeTime=paymentInstructionTime(data.actualPayments??[],data.paymentAdjustments??[]);
+  const earlier = cost ? paymentsForMonth([cost], today.slice(0,7)).payments.filter(p => p.date < today).map(p => resolvePayment({...p, month: today.slice(0,7)},data.actualPayments,data.paymentAdjustments,data.paidPayments)) : [];
+  if (action.newAmount === 0 && earlier.some(p => !(p.cost.amount===0&&p.adjustment)&&!paymentIsPaid(p, data.paidPayments ?? []))) throw new Error("ACTION_UNPAID_HISTORY");
   // Keep paid occurrences at their paid price when the recurring price changes.
   const paid = (data.paidPayments ?? []).filter(p => p.costId === action.costId && p.frequency === action.frequency && p.anchor === (cost?.nextDueDate || null));
   const actualPayments = [...(data.actualPayments ?? [])];
   for (const payment of earlier) {
     if (!actualPayments.some(p => p.costId === payment.cost.id && p.month === payment.month && p.date === payment.date && p.frequency === payment.cost.frequency && p.anchor === (payment.cost.nextDueDate || null))) {
-      actualPayments.push({costId: payment.cost.id, month: payment.month, date: payment.date, frequency: payment.cost.frequency, anchor: payment.cost.nextDueDate || null, amount: payment.cost.amount, plannedAmount: payment.cost.amount, updatedAt: new Date().toISOString()});
+      actualPayments.push({costId: payment.cost.id, month: payment.month, date: payment.date, frequency: payment.cost.frequency, anchor: payment.cost.nextDueDate || null, amount: payment.cost.amount, plannedAmount: payment.plannedAmount??payment.cost.amount, updatedAt: changeTime});
     }
   }
   for (const payment of paid) {
     if (!actualPayments.some(p => p.costId === payment.costId && p.month === payment.month && p.date === payment.date && p.frequency === payment.frequency && p.anchor === payment.anchor)) {
-      actualPayments.push({...payment, plannedAmount: payment.amount || action.originalAmount, updatedAt: payment.paidAt});
+      actualPayments.push({...payment, plannedAmount: payment.adjustment?.regularAmount??(payment.amount || action.originalAmount), updatedAt: payment.paidAt});
     }
   }
   const confirmed = {
@@ -446,22 +458,14 @@ export function confirmSavingsChange(
     excludedDates: [...new Set([...paid, ...(data.actualPayments ?? []).filter(p => p.costId === action.costId && p.frequency === action.frequency && p.anchor === (cost?.nextDueDate || null))].flatMap(p => p.date ? [p.date] : []))],
     nextDueDate: action.nextDueDate || cost?.nextDueDate,
     status: "confirmed" as const,
-    confirmedAt: new Date().toISOString(),
+    confirmedAt: changeTime,
   };
   return {
     planning: {...data, actualPayments, ...(data.cash ? {cash: {...data.cash, needsRefresh: true}} : {})},
     costs:
       action.newAmount === 0
         ? costs.filter((c) => c.id !== action.costId)
-        : costs.map((c) =>
-            c.id === action.costId
-              ? {
-                  ...c,
-                  amount: action.newAmount,
-                  updatedAt: confirmed.confirmedAt,
-                }
-              : c,
-          ),
+        : upsertHouseholdCost(costs,{...cost!,amount:action.newAmount,updatedAt:confirmed.confirmedAt}),
     actions: actions.map((a) => (savingsActionKey(a) === savingsActionKey(action) ? confirmed : a)),
   };
 }
