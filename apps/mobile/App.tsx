@@ -1056,7 +1056,7 @@ function AppContent({ locale, setLocale }: { locale: MobileLocale; setLocale: (v
           <PrimaryButton label="Plan speichern" onPress={saveBudget} /></FormSection>
                 {(budgetDirty || !budgetDraft) && <Text accessibilityLiveRegion="polite" style={styles.financeNote}>{!budgetDraft ? locale === "de" ? "Prüfe deine Eingaben, um die Vorschau zu berechnen. Dein gespeicherter Plan bleibt erhalten." : "Preview paused: enter valid amounts. Your saved values are shown below." : locale === "de" ? "Vorschau – erst mit „Plan speichern“ werden deine Änderungen übernommen." : "Preview — use Save plan to keep your changes."}</Text>}
                 <SalaryGrowthEditor income={monthlyIncome} data={profile.planning} onSave={savePlanning} currency={profile.currency ?? "EUR"} enabled={!incomeSummary.annualAverage}/>
-                <SavingsBudgetSummary input={{ incomeMonthly: monthlyIncome, salaryGrowth:profile.planning?.salaryGrowth, incomeIsAnnualAverage:incomeSummary.annualAverage, incomeExtras: incomeSummary.extras, additionalIncome: profile?.additionalIncome, ...budgetValues, costs, startMonth: upcoming.month }} currency={profile.currency ?? "EUR"} />
+                <SavingsBudgetSummary data={profile.planning} onSave={savePlanning} input={{ incomeMonthly: monthlyIncome, salaryGrowth:profile.planning?.salaryGrowth, incomeIsAnnualAverage:incomeSummary.annualAverage, incomeExtras: incomeSummary.extras, additionalIncome: profile?.additionalIncome, ...budgetValues, costs, startMonth: upcoming.month }} currency={profile.currency ?? "EUR"} />
               </View></PlanView>
             </PlanView>
             <PlanView visible={planQuestion === "savings"}>

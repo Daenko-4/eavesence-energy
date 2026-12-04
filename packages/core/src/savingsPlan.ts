@@ -15,6 +15,13 @@ export type SavingsPlanInput = {
   startMonth: string;
 };
 
+/** Optional annualized planning view; never changes cash or dated forecasts. */
+export function recurringBudgetExtraMonthly(input: Pick<SavingsPlanInput, "incomeMonthly" | "incomeIsAnnualAverage" | "incomeExtras">) {
+  if (input.incomeIsAnnualAverage || !Number.isFinite(input.incomeMonthly) || input.incomeMonthly <= 0) return 0;
+  const extras = readIncomeExtras(input.incomeExtras);
+  return (extras ?? []).filter(extra => extra.year === undefined).reduce((sum, extra) => sum + extra.amount, 0) / 12;
+}
+
 export type BudgetValues = Pick<SavingsPlanInput, "variableMonthly" | "bufferMonthly" | "goalMonthly">;
 
 /** The same validated values drive the live preview and an explicit save. */

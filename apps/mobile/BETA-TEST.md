@@ -168,3 +168,19 @@ notification permissions. Browser component tests do not simulate these APIs.
   a current balance, not merely checking the reviewed-payments box.
 - On the English welcome screen, all storage guidance is English and refers to
   the device. Check keyboard clearance and the receipt-to-balance link on iPhone.
+
+## Current acceptance record and recurring budget extras
+
+Record the exact build and real-device results in
+[beta-release-status.md](../../docs/beta-release-status.md). Unchecked rows remain
+unchecked until someone performs them on the named device/build.
+
+In Plan → Monthly budget, the optional recurring salary extras checkbox starts
+off. Two annually recurring extras of 2,400 each add a 400 monthly average when
+turned on. A one-off bonus of 600 contributes nothing to this average. With
+2,400 salary, 800 fixed costs and 500 everyday spending, the estimated room changes
+from 1,100 to 1,500; with a savings goal of 100 the remainder after saving is 1,400.
+The setting saves immediately and survives relaunch and backup restoration.
+Turning it off restores 1,100. Annual-net entries must never count extras twice.
+Confirmed salary, account balance and the dated 12-month forecast stay separate.
+Check both languages, narrow screens and failed writes before acceptance.

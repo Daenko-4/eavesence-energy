@@ -1,4 +1,5 @@
 "use client";
+import { useBudgetExtras } from "@eavesence/core/useBudgetExtras";
 import SalaryGrowthEditor from "./SalaryGrowthEditor";
 import FormActions from "@/components/FormActions";
 
@@ -12,7 +13,7 @@ import PlanningWorkbench from "@/components/PlanningWorkbench";
 import type { PlanningData } from "@eavesence/core/planning";
 import type { AdditionalIncome, IncomeExtra } from "@eavesence/core/income";
 import { useRef, useState } from "react";
-import { parseBudgetDraft, createSavingsPlan, type SavingsAction } from "@eavesence/core/savingsPlan";
+import { parseBudgetDraft, createSavingsPlan, recurringBudgetExtraMonthly, type SavingsAction } from "@eavesence/core/savingsPlan";
 import type { HouseholdCost } from "@/lib/householdCosts";
 import type { Locale } from "@/i18n/config";
 import SavingsActionsPanel from "@/components/SavingsActionsPanel";
@@ -36,7 +37,7 @@ type Props = {
   goalMonthly?: number;
   actions?: SavingsAction[];
   planning?: PlanningData;
-  onSavePlanning: (data: PlanningData) => void;
+  onSavePlanning: (data: PlanningData) => void | Promise<void>;
   onEditCosts: () => void;
   onEditIncome: () => void;
   onSave: (values: { variableMonthly: number | null; bufferMonthly: number; goalMonthly: number }) => void | Promise<void>;
@@ -76,6 +77,10 @@ export default function SavingsPlanPanel({ section, tool, onTool, onNavigate, on
     } catch { setError(de ? "Speichern fehlgeschlagen. Deine Eingaben bleiben erhalten." : "Could not save. Your entries have been kept."); }
     finally { saving.current = false; setBusy(false); }
   }
+  const extrasChoice = useBudgetExtras(planning, onSavePlanning, locale);
+  const recurringExtra = recurringBudgetExtraMonthly({incomeMonthly, incomeIsAnnualAverage, incomeExtras});
+  const includedExtra = extrasChoice.included ? recurringExtra : 0;
+  const budgetRoom = (result?.averageRoom ?? 0) + includedExtra;
   const panelClass = "planning-surface";
   return <div>
     <section id="savings-plan" className={panelClass} data-pro-savings>
@@ -98,6 +103,11 @@ export default function SavingsPlanPanel({ section, tool, onTool, onNavigate, on
     {section !== "budget" && <PlanningNavigation locale={locale} kind="tool" value={tool} onChange={onTool}/>}
 
     {section === "budget" && <SalaryGrowthEditor income={incomeMonthly} data={planning} onSave={onSavePlanning} locale={locale} currency={currency} enabled={!incomeIsAnnualAverage}/> }
+    {section === "budget" && recurringExtra > 0 && <div className="mt-4 rounded-xl border border-[#dfe5dd] p-4 text-[13px]" data-budget-extras>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 font-semibold"><input type="checkbox" checked={extrasChoice.included} disabled={extrasChoice.busy} onChange={() => void extrasChoice.toggle()} aria-describedby="budget-extras-help"/>{de ? "Wiederkehrende Sonderzahlungen berücksichtigen" : "Include recurring salary extras"}</label>
+      <p id="budget-extras-help" className="mt-2 text-[#52605b]">{de ? "Nur jährlich wiederkehrende Sonderzahlungen, auf 12 Monate verteilt. Einmalige Zahlungen zählen nicht. Auswahl wird sofort gespeichert." : "Only annually recurring salary extras, spread across 12 months. One-off payments are excluded. Your choice is saved immediately."}</p>
+      {extrasChoice.error && <p role="alert" className="mt-2 text-amber-800">{extrasChoice.error}</p>}
+    </div>}
     <form hidden={section !== "budget"} className="pro-tool-card" data-planning-budget onSubmit={event => {event.preventDefault();void save();}}>
     <h2 className="site-card-title">{de ? "Dein Monatsbudget" : "Your monthly budget"}</h2>
     <p className="mt-1 text-[13px] text-[#52605b]">{de ? "Einkommen und Fixkosten sind schon übernommen. Schätze noch deine übrigen Alltagsausgaben – daraus berechnen wir, was dir im Monat bleibt." : "Income and fixed costs are already included. Estimate your other everyday spending to see what is left each month."}</p>
@@ -113,13 +123,15 @@ export default function SavingsPlanPanel({ section, tool, onTool, onNavigate, on
         <h3 className="site-card-title">{de ? "So rechnen wir pro Monat" : "Your monthly calculation"}</h3>
         <dl className="mt-3 space-y-2 text-[13px] text-[#52605b]">
           <div className="flex justify-between gap-3"><dt>{de ? "Nettoeinkommen" : "Net income"}</dt><dd data-private-value>{incomeMonthly > 0 ? money(incomeMonthly) : de ? "Noch nicht eingetragen" : "Not entered yet"}</dd></div>
+          {includedExtra > 0 && <div className="flex justify-between gap-3" data-budget-extra-amount><dt>{de ? "+ Wiederkehrende Sonderzahlungen (Jahresbetrag ÷ 12)" : "+ Recurring salary extras (annual total ÷ 12)"}</dt><dd data-private-value>{money(includedExtra)}</dd></div>}
           <div className="flex justify-between gap-3"><dt>{de ? "− Fixkosten (Monatsdurchschnitt)" : "− Fixed costs (monthly average)"}</dt><dd data-private-value>{money(result.averageFixed)}</dd></div>
           <div className="flex justify-between gap-3"><dt>{de ? "− Alltag (deine Schätzung)" : "− Everyday spending (your estimate)"}</dt><dd data-private-value>{preview.variableMonthly == null ? de ? "Noch offen" : "Not estimated yet" : money(preview.variableMonthly)}</dd></div>
           {(preview.bufferMonthly ?? 0) > 0 && <div className="flex justify-between gap-3"><dt>{de ? "− Freiwillige Reserve" : "− Optional reserve"}</dt><dd data-private-value>{money(preview.bufferMonthly ?? 0)}</dd></div>}
         </dl>
-        <div className="planning-budget-total mt-3 border-t border-[#dfe5dd] pt-3"><p className="text-[12px] text-[#52605b]">{preview.variableMonthly == null ? (preview.bufferMonthly ?? 0) > 0 ? de ? "Rest nach Fixkosten und Reserve" : "Left after fixed costs and reserve" : de ? "Voraussichtlich übrig nach Fixkosten" : "Expected amount left after fixed costs" : de ? "Verbleibender Spielraum (geschätzt)" : "Estimated amount left"}</p><p data-private-value className="mt-1 text-xl font-extrabold">{incomeMonthly > 0 ? money(result.averageRoom) : "—"}</p></div>
+        <div className="planning-budget-total mt-3 border-t border-[#dfe5dd] pt-3"><p className="text-[12px] text-[#52605b]">{includedExtra > 0 ? de ? "Spielraum im Jahresdurchschnitt (geschätzt)" : "Estimated room (annual average)" : preview.variableMonthly == null ? (preview.bufferMonthly ?? 0) > 0 ? de ? "Rest nach Fixkosten und Reserve" : "Left after fixed costs and reserve" : de ? "Voraussichtlich übrig nach Fixkosten" : "Expected amount left after fixed costs" : de ? "Verbleibender Spielraum (geschätzt)" : "Estimated amount left"}</p><p data-private-value className="mt-1 text-xl font-extrabold">{incomeMonthly > 0 ? money(budgetRoom) : "—"}</p></div>
         <p className="mt-2 text-[12px] text-[#52605b]">{incomeMonthly <= 0 ? de ? "Trage dein Einkommen in My Home ein, damit wir den Spielraum berechnen können." : "Add your income in My Home to calculate what is left." : preview.variableMonthly == null ? de ? "Davon gehen deine Alltagsausgaben noch ab. Dieser Rest ist noch kein Sparbetrag." : "Everyday spending still comes out of this amount. It is not a savings amount yet." : de ? "Deine Schätzung kann von den tatsächlichen Ausgaben abweichen." : "Your estimate may differ from actual spending."}</p>
-        {incomeMonthly > 0 && preview.variableMonthly != null && (preview.goalMonthly ?? 0) > 0 && <p data-private-value className="mt-2 text-[12px] font-semibold text-[#17211f]">{de ? `Du möchtest pro Monat ${money(preview.goalMonthly ?? 0)} zurücklegen. Nach dem Zurücklegen bleiben ${money(result.averageRoom - (preview.goalMonthly ?? 0))}.` : `You want to set aside ${money(preview.goalMonthly ?? 0)} each month. After setting it aside, you have ${money(result.averageRoom - (preview.goalMonthly ?? 0))}.`}</p>}
+        {incomeMonthly > 0 && preview.variableMonthly != null && (preview.goalMonthly ?? 0) > 0 && <p data-private-value className="mt-2 text-[12px] font-semibold text-[#17211f]">{de ? `Du möchtest pro Monat ${money(preview.goalMonthly ?? 0)} zurücklegen. Nach dem Zurücklegen bleiben ${money(budgetRoom - (preview.goalMonthly ?? 0))}.` : `You want to set aside ${money(preview.goalMonthly ?? 0)} each month. After setting it aside, you have ${money(budgetRoom - (preview.goalMonthly ?? 0))}.`}</p>}
+        {includedExtra > 0 && <p className="mt-2 text-[12px] text-[#52605b]">{de ? "Jahresdurchschnitt, kein aktuelles Guthaben. Ohne Sonderzahlung steht im einzelnen Monat weniger zur Verfügung." : "Annual average, not your current balance. Less is available in months without an extra payment."}</p>}
         <p className="mt-2 text-[11px] text-[#52605b]">{de ? "Jahres- und andere unregelmäßige Rechnungen sind im Fixkosten-Durchschnitt enthalten. Im Zahlungsmonat kann der Rest niedriger sein." : "Annual and other less frequent bills are included in the fixed-cost average. The amount left may be lower when a bill is due."}</p>
       </div>
       <details className="home-disclosure mt-4 text-[12px] text-[#52605b]"><summary className="cursor-pointer font-bold">{de ? "12 Monate ansehen" : "View 12 months"}</summary>
