@@ -12,8 +12,8 @@ async function setup(page:Page,locale:string) {
 }
 for(const locale of ['de','en']) {
  const de=locale==='de',t=(a:string,b:string)=>de?a:b;
- const form=(page:Page)=>page.getByRole('form',{name:`Electricity · ${t('Zahlung anpassen','Adjust payment')}`,exact:true});
- async function open(page:Page){await page.getByRole('button',{name:`Electricity · ${t('Zahlung anpassen','Adjust payment')}`,exact:true}).click();}
+ const form=(page:Page)=>page.getByRole('form',{name:`Electricity · ${t('Zahlung auslassen','Skip payment')}`,exact:true});
+ async function open(page:Page){await page.getByRole('button',{name:`Electricity · ${t('Zahlung auslassen','Skip payment')}`,exact:true}).click();}
  async function mode(page:Page,kind:'credit'|'skip'|'pause'|'resume') {
   const labels={credit:t('Guthaben verrechnen','Apply credit'),skip:t('Nur diese Zahlung auslassen','Skip this payment'),pause:t('Bis zur Wiederaufnahme pausieren','Pause until resumed'),resume:t('Zahlung fortsetzen','Resume payments')};
   await form(page).getByRole('button',{name:labels[kind],exact:true}).click();
@@ -31,7 +31,7 @@ for(const locale of ['de','en']) {
   await open(page);await expect(form(page).getByLabel(`${t('Verfügbares Guthaben ab dieser Zahlung','Available credit from this payment')} (EUR)`,{exact:true})).toHaveValue('200');
   await form(page).getByRole('button',{name:t('Abbrechen','Cancel'),exact:true}).click();
   const review=page.locator('[data-month-review]');await review.getByRole('button',{name:t('Monat abschließen','Close month'),exact:true}).click();
-  await expect(page.getByRole('button',{name:`Electricity · ${t('Zahlung anpassen','Adjust payment')}`,exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:`Electricity · ${t('Zahlung auslassen','Skip payment')}`,exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('eavesence-home-profile-v1')!).planning.monthReviews[0].paidCount)).toBe(0);
   await review.getByRole('button',{name:t('Monat wieder öffnen','Reopen month'),exact:true}).click();
   await page.reload();await expect(exempt).toBeVisible();await next(page);
@@ -75,6 +75,6 @@ for(const locale of ['de','en']) {
   });
   await expect(form(page)).toHaveCount(0);
   await page.locator('[data-payment-group="paid"] > summary').click();
-  await expect(page.getByRole('button',{name:`Electricity · ${t('Zahlung anpassen','Adjust payment')}`,exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:`Electricity · ${t('Zahlung auslassen','Skip payment')}`,exact:true})).toHaveCount(0);
  });
 }

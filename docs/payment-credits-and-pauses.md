@@ -2,7 +2,7 @@
 
 Die Anpassung gehört zur einzelnen wiederkehrenden Ausgabe. Web und App verwenden
 dieselbe Berechnung. Die Monatsübersicht bietet bei offenen, gedeckten und
-pausierten Zahlungen „Zahlung anpassen“ an. Bereits bezahlte Zahlungen und
+pausierten Zahlungen „Zahlung auslassen“ an. Bereits bezahlte Zahlungen und
 abgeschlossene oder vergangene Monate erhalten keine neuen Anpassungen.
 
 ## Bedienung
