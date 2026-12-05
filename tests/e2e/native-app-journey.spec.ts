@@ -452,7 +452,7 @@ for(const locale of ['de','en']) test(`native provider credit, skip, pause and r
   const p=JSON.parse(localStorage.getItem('eavesence-mobile-profile-v1')!);p.planning={goals:[],reserves:[],checks:[]};localStorage.setItem('eavesence-mobile-profile-v1',JSON.stringify(p));
   localStorage.setItem('eavesence-mobile-costs-v1',JSON.stringify([{id:'electric',name:'Electricity',category:'energy',amount:80,frequency:'monthly',nextDueDate:'2026-12-10',updatedAt:'2026-12-01T12:00:00Z'}]));
  });await mountApp(page,locale);
- const adjust=()=>page.getByRole('button',{name:`Electricity · ${t('Zahlung anpassen','Adjust payment')}`,exact:true});
+ const adjust=()=>page.getByRole('button',{name:`Electricity · ${t('Zahlung auslassen','Skip payment')}`,exact:true});
  const save=()=>page.getByRole('button',{name:t('Anpassung speichern','Save adjustment'),exact:true});
  await adjust().click();await page.getByRole('textbox',{name:`${t('Verfügbares Guthaben ab dieser Zahlung','Available credit from this payment')} (EUR)`,exact:true}).fill('200');await save().click();
  await expect(page.getByText(t('Durch Guthaben gedeckt','Covered by credit'),{exact:true})).toBeVisible();
