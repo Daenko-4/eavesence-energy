@@ -50,14 +50,21 @@ for (const de of [false, true]) for (const width of [320, 768, 1024, 1365]) {
 
     const open=workspace.locator('[data-payment-group=open]'),paid=workspace.locator('[data-payment-group=paid]');
     await expect(open.getByRole('checkbox')).toHaveCount(20);
+    const inlineActions=await open.locator('.home-payment-row').evaluateAll(rows=>rows.map(row=>{
+      const description=row.querySelector('.home-payment-detail-action')!.getBoundingClientRect();
+      const action=row.querySelector('.payment-adjustment-trigger')!.getBoundingClientRect();
+      const amount=row.querySelector('.home-payment-value-action')!.getBoundingClientRect();
+      return {descriptionWidth:description.width,descriptionRight:description.right,actionLeft:action.left,actionRight:action.right,amountLeft:amount.left,delta:Math.abs(action.y+action.height/2-description.y-description.height/2)};
+    }));
+    for(const row of inlineActions){expect(row.descriptionWidth).toBeGreaterThanOrEqual(36);expect(row.delta).toBeLessThanOrEqual(1);expect(row.actionLeft).toBeGreaterThanOrEqual(row.descriptionRight);expect(row.actionRight).toBeLessThanOrEqual(row.amountLeft);}
     const rowGeometry=await open.evaluate(el=>{
       const right=(node:Element)=>{const range=document.createRange();range.selectNodeContents(node);return range.getBoundingClientRect().right;};
       const values=Array.from(el.querySelectorAll('.home-payment-amount')).map(right);
-      const edit=el.querySelector('.home-payment-edit-action')!.getBoundingClientRect(),amount=el.querySelector('.home-payment-row-actions')!.nextElementSibling!.getBoundingClientRect();
+      const edit=el.querySelector('.home-payment-edit-action')!.getBoundingClientRect(),amount=el.querySelector('.home-payment-row-actions')!.closest('.home-payment-row')!.querySelector('.home-payment-value-action')!.getBoundingClientRect();
       const heading=el.querySelector('h3')!.getBoundingClientRect(),progress=el.closest('[data-month-checklist]')!.querySelector('[data-checklist-progress]')!;const range=document.createRange();range.selectNodeContents(progress);
-      return {spread:Math.max(...values)-Math.min(...values),editRight:edit.right,amountLeft:amount.left,inset:Math.abs(range.getBoundingClientRect().left-heading.left)};
+      return {spread:Math.max(...values)-Math.min(...values),editTop:edit.top,amountBottom:amount.bottom,inset:Math.abs(range.getBoundingClientRect().left-heading.left)};
     });
-    expect(rowGeometry.spread).toBeLessThanOrEqual(1);expect(rowGeometry.editRight).toBeLessThanOrEqual(rowGeometry.amountLeft);expect(rowGeometry.inset).toBeLessThanOrEqual(1);
+    expect(rowGeometry.spread).toBeLessThanOrEqual(1);expect(rowGeometry.editTop).toBeGreaterThanOrEqual(rowGeometry.amountBottom);expect(rowGeometry.inset).toBeLessThanOrEqual(1);
 
     await expect(paid).toHaveCount(0);
     await expect(workspace.locator('[data-home-remaining]')).toContainText(t('2.000,00','2,000.00'));
