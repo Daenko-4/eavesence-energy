@@ -454,6 +454,12 @@ for(const locale of ['de','en']) test(`native provider credit, skip, pause and r
  });await mountApp(page,locale);
  const adjust=()=>page.getByRole('button',{name:`Electricity · ${t('Zahlung auslassen','Skip payment')}`,exact:true});
  const save=()=>page.getByRole('button',{name:t('Anpassung speichern','Save adjustment'),exact:true});
+ const description=(await page.getByRole('button',{name:`Electricity · ${t('Bearbeiten','Edit')}`,exact:true}).boundingBox())!;
+ const action=(await adjust().boundingBox())!;
+ const amount=(await page.getByRole('button',{name:`Electricity · ${t('Zahlungsdetails','Payment details')}`,exact:true}).boundingBox())!;
+ expect(Math.abs(action.y+action.height/2-description.y-description.height/2)).toBeLessThanOrEqual(1);
+ expect(action.x).toBeGreaterThanOrEqual(description.x+description.width);
+ expect(action.x+action.width).toBeLessThanOrEqual(amount.x);
  await adjust().click();await page.getByRole('textbox',{name:`${t('Verfügbares Guthaben ab dieser Zahlung','Available credit from this payment')} (EUR)`,exact:true}).fill('200');await save().click();
  await expect(page.getByText(t('Durch Guthaben gedeckt','Covered by credit'),{exact:true})).toBeVisible();
  await expect(page.getByRole('checkbox',{name:/Electricity/})).toBeDisabled();
