@@ -62,9 +62,9 @@ for (const de of [false, true]) for (const width of [320, 768, 1024, 1365]) {
       const values=Array.from(el.querySelectorAll('.home-payment-amount')).map(right);
       const edit=el.querySelector('.home-payment-edit-action')!.getBoundingClientRect(),amount=el.querySelector('.home-payment-row-actions')!.closest('.home-payment-row')!.querySelector('.home-payment-value-action')!.getBoundingClientRect();
       const heading=el.querySelector('h3')!.getBoundingClientRect(),progress=el.closest('[data-month-checklist]')!.querySelector('[data-checklist-progress]')!;const range=document.createRange();range.selectNodeContents(progress);
-      return {spread:Math.max(...values)-Math.min(...values),editTop:edit.top,amountBottom:amount.bottom,inset:Math.abs(range.getBoundingClientRect().left-heading.left)};
+      return {spread:Math.max(...values)-Math.min(...values),editRight:edit.right,amountLeft:amount.left,editDelta:Math.abs(edit.y+edit.height/2-amount.y-amount.height/2),inset:Math.abs(range.getBoundingClientRect().left-heading.left)};
     });
-    expect(rowGeometry.spread).toBeLessThanOrEqual(1);expect(rowGeometry.editTop).toBeGreaterThanOrEqual(rowGeometry.amountBottom);expect(rowGeometry.inset).toBeLessThanOrEqual(1);
+    expect(rowGeometry.spread).toBeLessThanOrEqual(1);expect(rowGeometry.editRight).toBeLessThanOrEqual(rowGeometry.amountLeft);expect(rowGeometry.editDelta).toBeLessThanOrEqual(1);expect(rowGeometry.inset).toBeLessThanOrEqual(1);
 
     await expect(paid).toHaveCount(0);
     await expect(workspace.locator('[data-home-remaining]')).toContainText(t('2.000,00','2,000.00'));
