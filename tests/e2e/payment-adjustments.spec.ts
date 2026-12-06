@@ -49,6 +49,17 @@ for(const locale of ['de','en']) {
  test(`single skip, indefinite pause and explicit recurring resumption remain distinct ${locale}`,async({page},info)=>{
   await setup(page,locale);await open(page);await mode(page,'skip');await save(page);
   await expect(page.locator('[data-payment-group="exempt"]')).toContainText(t('Ausgelassen','Skipped'));
+  for(const width of [320,390,1365]) {
+   await page.setViewportSize({width,height:900});
+   const row=page.locator('[data-payment-group="exempt"] .home-payment-row');
+   const status=(await row.locator('.payment-adjustment-badge').boundingBox())!,action=(await row.locator('.payment-adjustment-trigger').boundingBox())!,amount=(await row.locator('.home-payment-value-action').boundingBox())!;
+   expect(Math.abs(status.y+status.height/2-action.y-action.height/2)).toBeLessThanOrEqual(1);
+   expect(status.x+status.width).toBeLessThanOrEqual(action.x);
+   expect(action.x+action.width).toBeLessThanOrEqual(amount.x);
+   await row.screenshot({path:info.outputPath(`skipped-row-${locale}-${width}.png`)});
+  }
+  await page.setViewportSize({width:390,height:852});
+
   await next(page);await expect(page.locator('[data-payment-group="open"] .home-payment-amount')).toContainText(t('80,00','80.00'));
   await open(page);await mode(page,'pause');await save(page);await next(page);
   await expect(page.locator('[data-payment-group="exempt"]')).toContainText(t('Pausiert','Paused'));
