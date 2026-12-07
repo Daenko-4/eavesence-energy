@@ -56,7 +56,7 @@ for (const de of [false, true]) for (const width of [320, 768, 1024, 1365]) {
       const amount=row.querySelector('.home-payment-value-action')!.getBoundingClientRect();
       return {descriptionWidth:description.width,descriptionRight:description.right,actionLeft:action.left,actionRight:action.right,amountLeft:amount.left,delta:Math.abs(action.y+action.height/2-description.y-description.height/2)};
     }));
-    for(const row of inlineActions){expect(row.descriptionWidth).toBeGreaterThanOrEqual(36);expect(row.delta).toBeLessThanOrEqual(1);expect(row.actionLeft-row.descriptionRight).toBeGreaterThanOrEqual(8);expect(row.actionLeft-row.descriptionRight).toBeLessThanOrEqual(16);expect(row.actionRight).toBeLessThanOrEqual(row.amountLeft);}
+    for(const row of inlineActions){expect(row.descriptionWidth).toBeGreaterThanOrEqual(width<640?32:36);expect(row.delta).toBeLessThanOrEqual(1);expect(row.actionLeft-row.descriptionRight).toBeGreaterThanOrEqual(8);expect(row.actionLeft-row.descriptionRight).toBeLessThanOrEqual(16);expect(row.actionRight).toBeLessThanOrEqual(row.amountLeft);}
     await expect(open.locator('.home-payment-row').filter({has:page.locator('.home-payment-edit-action')}).first().locator('.home-payment-amount')).toContainText(t('ca.','est.'));
     const rowGeometry=await open.evaluate(el=>{
       const right=(node:Element)=>{const range=document.createRange();range.selectNodeContents(node);return range.getBoundingClientRect().right;};

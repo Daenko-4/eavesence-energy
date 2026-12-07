@@ -944,7 +944,6 @@ a {
 .home-payment-description { min-width: 0; }
 .home-payment-description-group { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; }
 .home-payment-description-group > :is(.home-payment-detail-action, label) { flex: 0 1 auto; }
-.home-payment-description-group > .home-payment-detail-action { min-width: 36px; }
 .home-payment-name { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
 .home-payment-date { color: #65716d; font-size: 12px; line-height: 1.5; }
 .home-payment-amount { flex-shrink: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
