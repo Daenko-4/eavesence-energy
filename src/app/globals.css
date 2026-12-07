@@ -1745,7 +1745,7 @@ html[data-private-values="true"] :is(main, [role="dialog"]) :is(input[inputmode=
 [data-primary-payments="true"] .home-payment-description { display: grid; grid-template-columns: minmax(0, 1fr) 60px; gap: 12px; width: 100%; align-items: baseline; }
 [data-primary-payments="true"] .home-payment-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 [data-primary-payments="true"] .home-payment-date { min-width: 0; font-variant-numeric: tabular-nums; }
-[data-primary-payments="true"] .payment-adjustment-trigger { grid-column: 2; grid-row: 2; justify-self: start; }
+[data-primary-payments="true"] .payment-adjustment-trigger { grid-column: 2; grid-row: 2; justify-self: end; }
 [data-primary-payments="true"] .home-payment-row-actions { grid-column: 3; grid-row: 2; justify-self: end; flex-direction: column; align-items: flex-end; }
 [data-primary-payments="true"] .home-payment-value-action { grid-column: 4; grid-row: 2; margin: 0; min-width: 0; max-width: 100%; width: 100%; }
 [data-primary-payments="true"] .home-payment-amount { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: right; font-size: 12px; }
@@ -1755,15 +1755,15 @@ html[data-private-values="true"] :is(main, [role="dialog"]) :is(input[inputmode=
 [data-primary-payments="true"] .payment-adjustment-trigger .payment-control-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 [data-primary-payments="true"] .payment-control-short { display: inline; }
 @container (min-width: 700px) {
-  [data-primary-payments="true"] .home-payment-row { grid-template-columns: 32px minmax(0, 1fr) 96px 56px 100px; column-gap: 10px; }
+  [data-primary-payments="true"] .home-payment-row { grid-template-columns: 32px minmax(0, 1fr) 96px 128px 44px 100px; column-gap: 12px; }
   [data-primary-payments="true"] .home-payment-checkbox { grid-row: 1; }
-  [data-primary-payments="true"] .home-payment-description-group { display: grid; grid-column: 2; grid-row: 1; grid-template-columns: minmax(0, 340px) 128px; justify-content: start; gap: 12px; }
-  [data-primary-payments="true"] .home-payment-description-group > .home-payment-detail-action { grid-column: 1; }
-  [data-primary-payments="true"] .payment-adjustment-trigger { grid-row: 1; }
-  [data-primary-payments="true"] .home-payment-description { grid-template-columns: minmax(0, 1fr) 80px; gap: 12px; align-items: baseline; }
+  [data-primary-payments="true"] .home-payment-description-group { display: contents; }
+  [data-primary-payments="true"] .home-payment-description-group > .home-payment-detail-action { grid-column: 2; width: min(100%, 340px); }
+  [data-primary-payments="true"] .payment-adjustment-trigger { grid-column: 4; grid-row: 1; justify-self: end; }
+  [data-primary-payments="true"] .home-payment-description { grid-template-columns: minmax(0, 240px) 80px; justify-content: start; gap: 12px; align-items: baseline; }
   [data-primary-payments="true"] .payment-adjustment-badge { grid-column: 3; grid-row: 1; }
-  [data-primary-payments="true"] .home-payment-row-actions { grid-column: 4; grid-row: 1; }
-  [data-primary-payments="true"] .home-payment-value-action { grid-column: 5; grid-row: 1; }
+  [data-primary-payments="true"] .home-payment-row-actions { grid-column: 5; grid-row: 1; }
+  [data-primary-payments="true"] .home-payment-value-action { grid-column: 6; grid-row: 1; }
   [data-primary-payments="true"] .home-payment-amount { font-size: 13px; }
   [data-primary-payments="true"] .payment-adjustment-trigger .payment-control-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
   [data-primary-payments="true"] .payment-control-short { display: none; }
