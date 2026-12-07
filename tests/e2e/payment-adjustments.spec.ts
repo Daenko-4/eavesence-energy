@@ -54,7 +54,7 @@ for(const locale of ['de','en']) {
    const row=page.locator('[data-payment-group="exempt"] .home-payment-row');
    const status=(await row.locator('.payment-adjustment-badge').boundingBox())!,action=(await row.locator('.payment-adjustment-trigger').boundingBox())!,amount=(await row.locator('.home-payment-value-action').boundingBox())!;
    expect(Math.abs(status.y+status.height/2-action.y-action.height/2)).toBeLessThanOrEqual(1);
-   expect(status.x+status.width).toBeLessThanOrEqual(action.x);
+   expect(action.x+action.width).toBeLessThanOrEqual(status.x);
    expect(action.x+action.width).toBeLessThanOrEqual(amount.x);
    await row.screenshot({path:info.outputPath(`skipped-row-${locale}-${width}.png`)});
   }
