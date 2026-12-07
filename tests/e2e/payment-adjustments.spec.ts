@@ -59,6 +59,10 @@ for(const locale of ['de','en']) {
    await row.screenshot({path:info.outputPath(`skipped-row-${locale}-${width}.png`)});
   }
   await page.setViewportSize({width:390,height:852});
+  const review=page.locator('[data-month-review]');await review.getByRole('button',{name:t('Monat abschließen','Close month'),exact:true}).click();
+  await expect(page.getByRole('button',{name:`Electricity · ${t('Auslassen rückgängig','Undo skip')}`,exact:true})).toHaveCount(0);
+  await review.getByRole('button',{name:t('Monat wieder öffnen','Reopen month'),exact:true}).click();
+  await expect(page.getByRole('button',{name:`Electricity · ${t('Auslassen rückgängig','Undo skip')}`,exact:true})).toBeVisible();
 
   await next(page);await expect(page.locator('[data-payment-group="open"] .home-payment-amount')).toContainText(t('80,00','80.00'));
   await open(page);await mode(page,'pause');await save(page);await next(page);
@@ -69,6 +73,22 @@ for(const locale of ['de','en']) {
   await next(page);await expect(page.locator('[data-payment-group="open"] .home-payment-amount')).toContainText(t('95,00','95.00'));
   await page.reload();await next(page);await next(page);await next(page);await expect(page.locator('[data-payment-group="open"] .home-payment-amount')).toContainText(t('95,00','95.00'));
   await page.screenshot({fullPage:true,path:info.outputPath(`payment-resumed-${locale}.png`)});
+ });
+ test(`undo skip restores the credited amount, retains a failed save and survives reload ${locale}`,async({page})=>{
+  await setup(page,locale);await open(page);
+  await form(page).getByLabel(`${t('Verfügbares Guthaben ab dieser Zahlung','Available credit from this payment')} (EUR)`,{exact:true}).fill('50');await save(page);
+  await open(page);await mode(page,'skip');await save(page);
+  const undo=()=>page.getByRole('button',{name:`Electricity · ${t('Auslassen rückgängig','Undo skip')}`,exact:true});
+  await page.evaluate(()=>{const original=Storage.prototype.setItem;(window as unknown as {restore:()=>void}).restore=()=>Storage.prototype.setItem=original;Storage.prototype.setItem=function(key,value){if(key==='eavesence-home-profile-v1')throw new Error('test full');return original.call(this,key,value);};});
+  await undo().click();await expect(page.getByRole('alert')).toBeVisible();await expect(undo()).toBeVisible();
+  await expect(page.locator('[data-payment-group="exempt"]')).toContainText(t('Ausgelassen','Skipped'));
+  await page.evaluate(()=>(window as unknown as {restore:()=>void}).restore());
+  await undo().click();await expect(undo()).toHaveCount(0);
+  await expect(page.getByRole('button',{name:`Electricity · ${t('Zahlung auslassen','Skip payment')}`,exact:true})).toBeFocused();
+  await expect(page.locator('[data-payment-group="open"] .home-payment-amount')).toContainText(t('30,00','30.00'));
+  await page.reload();await expect(page.locator('[data-payment-group="open"] .home-payment-amount')).toContainText(t('30,00','30.00'));
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('eavesence-home-profile-v1')!).planning.paymentAdjustments.map((a:{kind:string})=>a.kind))).toEqual(['credit']);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('eavesence-home-costs-v1')!)[0].amount)).toBe(80);
  });
  test(`failed adjustment save retains the form and paid or closed payments cannot be adjusted ${locale}`,async({page})=>{
   await setup(page,locale);await open(page);await mode(page,'pause');

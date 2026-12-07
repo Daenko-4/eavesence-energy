@@ -14,6 +14,11 @@ abgeschlossene oder vergangene Monate erhalten keine neuen Anpassungen.
 - **Nur diese Zahlung auslassen:** Genau diese Zahlung fällt aus. Anschließend
   läuft der Abschlag weiter. Das Guthaben wird für die ausgelassene Zahlung nicht
   verbraucht.
+- **Auslassen rückgängig / Undo skip:** Bei einer ausgelassenen Zahlung direkt in
+  der Zeile auswählen. Die ursprüngliche Fälligkeit wird mit vorhandenen
+  Rechnungsbeträgen und Guthaben neu berechnet. Andere Zahlungen, Guthaben und
+  Pausen bleiben erhalten. Die Zahlung wird dadurch nicht als bezahlt markiert.
+  Für abgeschlossene oder vergangene Monate bleibt die Anpassung gesperrt.
 - **Bis zur Wiederaufnahme pausieren:** Alle Zahlungen ab dieser Position sind
   ausgesetzt. Die Zeile bleibt mit „Pausiert“ und dem Startmonat sichtbar. Während
   der Pause wird das Guthaben erhalten.

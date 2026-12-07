@@ -62,7 +62,7 @@ export function adjustedPayment(payment:MonthPayment, actual:ActualPayment[], ac
         if(event.kind==='credit')credit=cents(event.value!);
         if(event.kind==='pause'){paused=true;sinceMonth=event.month;}
         if(event.kind==='skip' && occurrence(event)===at)skip=true;
-        if(event.kind==='resume') {paused=false;sinceMonth=undefined;if(event.recurring){rate=cents(event.value!);rateOverride=event.value!==cost.amount;}if(occurrence(event)===at)resumed=cents(event.value!);}
+        if(event.kind==='resume') {if(occurrence(event)===at)skip=false;paused=false;sinceMonth=undefined;if(event.recurring){rate=cents(event.value!);rateOverride=event.value!==cost.amount;}if(occurrence(event)===at)resumed=cents(event.value!);}
       }
       if(cost.variableAmount&&Date.parse(cost.updatedAt)>instructionAt&&calendarDay(cost.updatedAt)<=at&&cost.amount!==instructionBase){rate=cents(cost.amount);rateOverride=false;}
       const invoice=actualByDate.get(at);
@@ -104,3 +104,8 @@ export function paymentInstructionTime(actual:ActualPayment[], actions:PaymentAd
   return new Date(Math.max(now.getTime(),...actual.map(p=>Date.parse(p.updatedAt)+1),...actions.map(p=>Date.parse(p.createdAt)+1))).toISOString();
 }
 export function createPaymentAdjustmentId() {return `payment-${Date.now()}-${Math.random().toString(36).slice(2,10)}`;}
+
+/** Remove skips only for this occurrence and schedule; retain credit, pauses and other bills. */
+export function withoutPaymentSkip(actions:PaymentAdjustment[], payment:MonthPayment) {
+  return actions.filter(a=>!(a.kind==='skip'&&matches(a,payment.cost)&&a.month===payment.month&&a.date===payment.date));
+}

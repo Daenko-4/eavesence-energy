@@ -464,6 +464,9 @@ for(const locale of ['de','en']) test(`native provider credit, skip, pause and r
  await expect(page.getByText(t('Durch Guthaben gedeckt','Covered by credit'),{exact:true})).toBeVisible();
  await expect(page.getByRole('checkbox',{name:/Electricity/})).toBeDisabled();
  await expect(page.getByText(locale==='de'?/Guthaben danach:.*120,00/:/Credit afterwards:.*120.00/)).toBeVisible();
+ await adjust().click();await page.getByRole('button',{name:t('Nur diese Zahlung auslassen','Skip this payment'),exact:true}).click();await save().click();
+ await page.getByRole('button',{name:`Electricity · ${t('Auslassen rückgängig','Undo skip')}`,exact:true}).click();
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('eavesence-mobile-profile-v1')!).planning.paymentAdjustments.map((a:{kind:string})=>a.kind))).toEqual(['credit']);
  await mountApp(page,locale);
  await expect(page.getByText(t('Durch Guthaben gedeckt','Covered by credit'),{exact:true})).toBeVisible();
  await page.getByRole('button',{name:t('Nächster Monat','Next month'),exact:true}).click();

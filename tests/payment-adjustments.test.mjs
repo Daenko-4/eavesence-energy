@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { monthChecklist, monthlyReview, togglePayment, saveActualPayment } from '../packages/core/src/paymentChecklist.ts';
-import { readPaymentAdjustments } from '../packages/core/src/paymentAdjustments.ts';
+import { readPaymentAdjustments, withoutPaymentSkip } from '../packages/core/src/paymentAdjustments.ts';
 import { readPlanningData, readPlanningBackup } from '../packages/core/src/planning.ts';
 import { monthlyOutlook } from '../packages/core/src/monthlyOutlook.ts';
 import { paydayForecast, evidencedSavings, confirmSavingsChange } from '../packages/core/src/homeValue.ts';
@@ -155,4 +155,32 @@ test('credit-adjusted net invoices are not learned as a permanently lower variab
  assert.equal(variablePlanSuggestions([c],{...readPlanningData({}),paymentAdjustments:[credit],actualPayments},'2026-12-20').length,0);
  const paid=[{costId:c.id,month:'2026-12',date:'2026-12-01',amount:80,frequency:'monthly',anchor:c.nextDueDate,paidAt:'2026-12-02T12:00:00Z'}];
  const legacy=monthChecklist([c],'2026-12',paid,[],[credit]);assert.equal(legacy.payments[0].estimated,true);
+});
+
+test('resuming a skipped occurrence clears its skip; a later explicit skip can still override it',()=>{
+ const skip=action('skip'),resume=action('resume','2026-12',65,{createdAt:'2026-12-05T12:00:00Z'});
+ assert.equal(payment('2026-12',[skip,resume]).cost.amount,65);
+ assert.equal(payment('2026-12',[skip,resume]).adjustment.status,'resumed');
+ assert.equal(payment('2027-01',[skip,resume]).cost.amount,80);
+ assert.equal(payment('2026-12',[skip,resume,{...skip,id:'skip-again',createdAt:'2026-12-06T12:00:00Z'}]).adjustment.status,'skipped');
+});
+test('undoing a skip restores the original invoice and credit allocation without deleting other instructions',()=>{
+ const credit=action('credit','2026-12',100),skip=action('skip'),future=action('skip','2027-02');
+ const actions=[credit,skip,future],original=structuredClone(actions),actual=[{costId:cost.id,month:'2026-12',date:'2026-12-10',frequency:cost.frequency,anchor:cost.nextDueDate,amount:90,plannedAmount:80,updatedAt:'2026-12-01T12:00:00Z'}];
+ const next=withoutPaymentSkip(actions,payment('2026-12',actions,[],actual));
+ assert.deepEqual(next,[credit,future]);assert.deepEqual(actions,original);
+ assert.equal(payment('2026-12',next,[],actual).cost.amount,0);
+ assert.equal(payment('2026-12',next,[],actual).creditRemaining,10);
+ assert.equal(payment('2027-01',next,[],actual).cost.amount,70);
+ assert.equal(payment('2027-02',next).adjustment.status,'skipped');
+ assert.equal(payment('2026-12',withoutPaymentSkip([skip],payment('2026-12',[skip]))).cost.amount,80);
+});
+test('undo skip only removes matching occurrences, including weekly dates and undated bills',()=>{
+ const weekly={...cost,frequency:'weekly',nextDueDate:'2026-12-03'};
+ const base={...action('skip'),frequency:'weekly',anchor:weekly.nextDueDate,date:'2026-12-03'};
+ const actions=[base,{...base,id:'second',date:'2026-12-10'},{...base,id:'other-cost',costId:'other'},{...base,id:'old-schedule',anchor:'2026-12-04'}];
+ const row=monthChecklist([weekly],'2026-12',[],[],actions).payments[0];
+ assert.deepEqual(withoutPaymentSkip(actions,row),actions.slice(1));
+ const undated={...cost,nextDueDate:undefined},skip={...action('skip'),anchor:null,date:null};
+ assert.deepEqual(withoutPaymentSkip([skip],monthChecklist([undated],'2026-12',[],[],[skip]).payments[0]),[]);
 });
