@@ -1735,3 +1735,36 @@ html[data-private-values="true"] :is(main, [role="dialog"]) :is(input[inputmode=
 .payment-adjustment-options button { min-height: 44px; padding: 8px 12px; border: 1px solid #cddbd0; border-radius: 18px; font-size: 12px; text-align: left; background: white; }
 .payment-adjustment-options button[aria-pressed="true"] { background: #24272c; color: #fff; border-color: #24272c; }
 .home-payment-row:has(.payment-adjustment-trigger) { flex-wrap: wrap; }
+
+/* Shared tracks keep payment fields aligned even when names or actions differ. */
+[data-primary-payments="true"] { container-type: inline-size; }
+[data-primary-payments="true"] .home-payment-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) 40px 68px; column-gap: 6px; row-gap: 2px; align-items: center; }
+[data-primary-payments="true"] .home-payment-checkbox { grid-column: 1; grid-row: 1 / span 2; min-width: 0; align-self: start; }
+[data-primary-payments="true"] .home-payment-description-group { display: contents; }
+[data-primary-payments="true"] .home-payment-description-group > .home-payment-detail-action { grid-column: 2 / -1; grid-row: 1; width: 100%; min-width: 0; }
+[data-primary-payments="true"] .home-payment-description { display: grid; grid-template-columns: minmax(0, 1fr) 60px; gap: 12px; width: 100%; align-items: baseline; }
+[data-primary-payments="true"] .home-payment-name { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+[data-primary-payments="true"] .home-payment-date { min-width: 0; font-variant-numeric: tabular-nums; }
+[data-primary-payments="true"] .payment-adjustment-trigger { grid-column: 2; grid-row: 2; justify-self: start; }
+[data-primary-payments="true"] .home-payment-row-actions { grid-column: 3; grid-row: 2; justify-self: end; flex-direction: column; align-items: flex-end; }
+[data-primary-payments="true"] .home-payment-value-action { grid-column: 4; grid-row: 2; margin: 0; min-width: 0; max-width: 100%; width: 100%; }
+[data-primary-payments="true"] .home-payment-amount { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: right; font-size: 12px; }
+[data-primary-payments="true"] .payment-adjustment-badge { grid-column: 2 / -1; grid-row: 3; justify-self: start; max-width: 100%; }
+[data-primary-payments="true"] :is(.payment-adjustment-status, .payment-adjustment-context) { grid-column: 2 / -1; margin-left: 0; }
+[data-primary-payments="true"] .home-payment-inline-editor { grid-column: 1 / -1; }
+[data-primary-payments="true"] .payment-adjustment-trigger .payment-control-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-primary-payments="true"] .payment-control-short { display: inline; }
+@container (min-width: 700px) {
+  [data-primary-payments="true"] .home-payment-row { grid-template-columns: 32px minmax(0, 1fr) 96px 56px 100px; column-gap: 10px; }
+  [data-primary-payments="true"] .home-payment-checkbox { grid-row: 1; }
+  [data-primary-payments="true"] .home-payment-description-group { display: grid; grid-column: 2; grid-row: 1; grid-template-columns: minmax(0, 1fr) 128px; gap: 12px; }
+  [data-primary-payments="true"] .home-payment-description-group > .home-payment-detail-action { grid-column: 1; }
+  [data-primary-payments="true"] .payment-adjustment-trigger { grid-row: 1; }
+  [data-primary-payments="true"] .home-payment-description { grid-template-columns: minmax(0, 1fr) 80px; gap: 12px; align-items: baseline; }
+  [data-primary-payments="true"] .payment-adjustment-badge { grid-column: 3; grid-row: 1; }
+  [data-primary-payments="true"] .home-payment-row-actions { grid-column: 4; grid-row: 1; }
+  [data-primary-payments="true"] .home-payment-value-action { grid-column: 5; grid-row: 1; }
+  [data-primary-payments="true"] .home-payment-amount { font-size: 13px; }
+  [data-primary-payments="true"] .payment-adjustment-trigger .payment-control-label { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+  [data-primary-payments="true"] .payment-control-short { display: none; }
+}
