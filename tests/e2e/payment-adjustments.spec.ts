@@ -80,7 +80,7 @@ for(const locale of ['de','en']) {
   await open(page);await mode(page,'skip');await save(page);
   const undo=()=>page.getByRole('button',{name:`Electricity · ${t('Auslassen rückgängig','Undo skip')}`,exact:true});
   await page.evaluate(()=>{const original=Storage.prototype.setItem;(window as unknown as {restore:()=>void}).restore=()=>Storage.prototype.setItem=original;Storage.prototype.setItem=function(key,value){if(key==='eavesence-home-profile-v1')throw new Error('test full');return original.call(this,key,value);};});
-  await undo().click();await expect(page.getByRole('alert')).toBeVisible();await expect(undo()).toBeVisible();
+  await undo().click();await expect(page.locator('[data-month-checklist]').getByRole('alert')).toBeVisible();await expect(undo()).toBeVisible();
   await expect(page.locator('[data-payment-group="exempt"]')).toContainText(t('Ausgelassen','Skipped'));
   await page.evaluate(()=>(window as unknown as {restore:()=>void}).restore());
   await undo().click();await expect(undo()).toHaveCount(0);
