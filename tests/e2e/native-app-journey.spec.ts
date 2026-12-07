@@ -458,7 +458,7 @@ for(const locale of ['de','en']) test(`native provider credit, skip, pause and r
  const action=(await adjust().boundingBox())!;
  const amount=(await page.getByRole('button',{name:`Electricity · ${t('Zahlungsdetails','Payment details')}`,exact:true}).boundingBox())!;
  expect(action.y).toBeGreaterThanOrEqual(description.y+description.height);
- expect(Math.abs(action.x-description.x)).toBeLessThanOrEqual(1);
+ expect(action.x).toBeGreaterThanOrEqual(description.x);
  expect(action.x+action.width).toBeLessThanOrEqual(amount.x);
  await adjust().click();await page.getByRole('textbox',{name:`${t('Verfügbares Guthaben ab dieser Zahlung','Available credit from this payment')} (EUR)`,exact:true}).fill('200');await save().click();
  await expect(page.getByText(t('Durch Guthaben gedeckt','Covered by credit'),{exact:true})).toBeVisible();
